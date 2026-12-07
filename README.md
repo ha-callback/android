@@ -1,0 +1,65 @@
+# Assist Call for Android
+
+The Android app for [Assist Call](https://github.com/your-github-user/assist-call-ha):
+Home Assistant calls you, speaks, and listens to your answer.
+
+Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
+
+- **Ringing**: an FCM high-priority data message from the relay shows a
+  full-screen incoming-call screen (`CallStyle` notification). The call is also
+  registered with Android Telecom through `androidx.core:core-telecom`, so
+  Bluetooth headsets, cars and watches can answer and hang up, and other calls are
+  handled correctly.
+- **Audio**: `VOICE_COMMUNICATION` microphone with echo cancellation and noise
+  suppression, 16 kHz mono PCM both ways over the call WebSocket. Earpiece by
+  default, with a speaker toggle.
+- **Sign-in**: Home Assistant username and password (with two-factor), or the
+  pairing QR code via Google's code scanner (no camera permission needed), or
+  the pairing link from Home Assistant's notification. The session is stored
+  encrypted with an Android Keystore key.
+- Connects to Home Assistant while ringing, so the ringing stops ("answered
+  elsewhere") when another device answers first.
+
+Implements the integration's protocol spec (`spec/openapi.yaml` and
+`spec/asyncapi.yaml` in assist-call-ha) and the relay API (assist-call-relay).
+
+## Build
+
+1. In `app/build.gradle.kts` set `applicationId` and `RELAY_URL` (your
+   deployed relay).
+2. Firebase console → add an Android app with that package name → download
+   `google-services.json` into `app/`. It's git-ignored. Without it the app
+   builds and signs in, but can't receive calls.
+3. Build:
+
+```bash
+./gradlew assembleDebug
+```
+
+```bash
+./gradlew lintDebug
+```
+
+## Permissions the user grants
+
+The home screen walks through these:
+
+- **Notifications** (Android 13+)
+- **Full-screen calls** (Android 14+; *Settings → Apps → Special app access*)
+- **Microphone**
+- If calls don't ring on some brands (Xiaomi, Huawei, OnePlus...), set the
+  app's battery usage to **Unrestricted**.
+
+## Google Play checklist
+
+- **Full-screen intent**: declare the calling use case in Play Console
+  (*App content → Full-screen intent*). Calling apps are allowed it.
+- **Foreground service types**: declare `phoneCall` and `microphone` with a
+  short video of a call (*App content → Foreground service permissions*).
+- **Review needs a working server**: give reviewers a demo Home Assistant instance with the
+  integration installed and a test user.
+- **Privacy**: the Data safety form and privacy policy must say that the relay
+  receives the FCM token and IP address. Audio never touches your servers.
+- **Name and branding**: Home Assistant is a trademark of the Open Home
+  Foundation. Don't present the app as official.
+- Replace the placeholder icon in `res/drawable/ic_launcher.xml`.
