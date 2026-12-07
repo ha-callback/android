@@ -1,6 +1,6 @@
-# Assist Call for Android
+# Callback for Android
 
-The Android app for [Assist Call](https://github.com/your-github-user/assist-call-ha):
+The Android app for [Callback](https://github.com/your-github-user/ha-callback):
 Home Assistant calls you, speaks, and listens to your answer.
 
 Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
@@ -21,7 +21,7 @@ Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
   elsewhere") when another device answers first.
 
 Implements the integration's protocol spec (`spec/openapi.yaml` and
-`spec/asyncapi.yaml` in assist-call-ha) and the relay API (assist-call-relay).
+`spec/asyncapi.yaml` in ha-callback) and the relay API (ha-callback-relay).
 
 ## Build
 

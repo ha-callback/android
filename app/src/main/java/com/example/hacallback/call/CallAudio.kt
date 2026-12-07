@@ -1,4 +1,4 @@
-package com.example.assistcall.call
+package com.example.hacallback.call
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -65,7 +65,7 @@ class CallAudio(private val context: Context) {
         rec.startRecording()
         running = true
         stopped = false
-        micThread = thread(name = "assist-call-mic") {
+        micThread = thread(name = "ha-callback-mic") {
             val buffer = ByteArray(640) // 20 ms
             while (running) {
                 val n = rec.read(buffer, 0, buffer.size)
@@ -168,6 +168,6 @@ class CallAudio(private val context: Context) {
 
     companion object {
         const val RATE = 16000
-        private const val TAG = "AssistCall"
+        private const val TAG = "Callback"
     }
 }

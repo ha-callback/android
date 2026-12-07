@@ -1,4 +1,4 @@
-package com.example.assistcall.call
+package com.example.hacallback.call
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -14,7 +14,7 @@ class CallActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_DECLINE = "com.example.assistcall.DECLINE"
-        const val ACTION_HANG_UP = "com.example.assistcall.HANG_UP"
+        const val ACTION_DECLINE = "com.example.hacallback.DECLINE"
+        const val ACTION_HANG_UP = "com.example.hacallback.HANG_UP"
     }
 }

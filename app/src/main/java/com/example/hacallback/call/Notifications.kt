@@ -1,4 +1,4 @@
-package com.example.assistcall.call
+package com.example.hacallback.call
 
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -12,8 +12,8 @@ import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
-import com.example.assistcall.CallActivity
-import com.example.assistcall.R
+import com.example.hacallback.CallActivity
+import com.example.hacallback.R
 
 object Notifications {
     private const val CHANNEL_INCOMING = "incoming_calls"

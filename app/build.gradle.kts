@@ -11,12 +11,12 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.example.assistcall"
+    namespace = "com.example.hacallback"
     compileSdk = 36
 
     defaultConfig {
         // Must match the package name registered in Firebase.
-        applicationId = "com.example.assistcall"
+        applicationId = "com.example.hacallback"
         minSdk = 28 // Android 9; lock-screen call UI needs 27+
         targetSdk = 36
         versionCode = 1

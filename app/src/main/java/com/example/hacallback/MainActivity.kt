@@ -1,4 +1,4 @@
-package com.example.assistcall
+package com.example.hacallback
 
 import android.content.Intent
 import android.os.Bundle
@@ -6,9 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.example.assistcall.ui.AppTheme
-import com.example.assistcall.ui.AppViewModel
-import com.example.assistcall.ui.RootScreen
+import com.example.hacallback.ui.AppTheme
+import com.example.hacallback.ui.AppViewModel
+import com.example.hacallback.ui.RootScreen
 
 class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
@@ -31,9 +31,9 @@ class MainActivity : ComponentActivity() {
         model.register()
     }
 
-    /** Pairing QR code scanned with the camera app: assistcall://pair?... */
+    /** Pairing QR code scanned with the camera app: hacallback://pair?... */
     private fun handleLink(intent: Intent?) {
         val link = intent?.data?.toString() ?: return
-        if (link.startsWith("assistcall://")) model.pair(link)
+        if (link.startsWith("hacallback://")) model.pair(link)
     }
 }

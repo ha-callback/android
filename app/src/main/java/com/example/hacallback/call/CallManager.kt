@@ -1,4 +1,4 @@
-package com.example.assistcall.call
+package com.example.hacallback.call
 
 import android.Manifest
 import android.content.Context
@@ -14,8 +14,8 @@ import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
-import com.example.assistcall.CallActivity
-import com.example.assistcall.auth.HaClient
+import com.example.hacallback.CallActivity
+import com.example.hacallback.auth.HaClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +44,7 @@ data class CallUiState(
  * and the call session. One call at a time.
  */
 object CallManager {
-    private const val TAG = "AssistCall"
+    private const val TAG = "Callback"
 
     private lateinit var app: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -102,7 +102,7 @@ object CallManager {
         val manager = callsManager ?: return
         val attributes = CallAttributesCompat(
             call.caller,
-            Uri.fromParts("assistcall", call.callId, null),
+            Uri.fromParts("hacallback", call.callId, null),
             CallAttributesCompat.DIRECTION_INCOMING,
             CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
         )

@@ -1,4 +1,4 @@
-package com.example.assistcall.ui
+package com.example.hacallback.ui
 
 import android.Manifest
 import android.app.NotificationManager
@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.assistcall.auth.LoginField
-import com.example.assistcall.call.CallManager
+import com.example.hacallback.auth.LoginField
+import com.example.hacallback.call.CallManager
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -67,7 +67,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 @Composable
 fun RootScreen(model: AppViewModel) {
     val session by model.session.collectAsStateWithLifecycle()
-    Scaffold(topBar = { TopAppBar(title = { Text("Assist Call") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Callback") }) }) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -98,7 +98,7 @@ private fun LoginScreen(model: AppViewModel) {
                 Text("Scan pairing QR code")
             }
             Text(
-                "In Home Assistant open the Assist Call device, press \"New pairing code\" " +
+                "In Home Assistant open the Callback device, press \"New pairing code\" " +
                     "and scan the QR code. No password needed.",
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -266,7 +266,7 @@ private fun Permissions(context: Context) {
                 }
             }
             Text(
-                "Some phones also stop apps in the background. If calls don't ring, set Assist Call's " +
+                "Some phones also stop apps in the background. If calls don't ring, set Callback's " +
                     "battery usage to \"Unrestricted\".",
                 style = MaterialTheme.typography.bodySmall,
             )

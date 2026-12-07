@@ -1,4 +1,4 @@
-package com.example.assistcall.call
+package com.example.hacallback.call
 
 import android.Manifest
 import android.app.Service
@@ -30,7 +30,7 @@ class CallService : Service() {
         try {
             ServiceCompat.startForeground(this, Notifications.ID_ONGOING, Notifications.ongoing(this, caller), types)
         } catch (e: Exception) {
-            Log.w("AssistCall", "Could not start call service", e)
+            Log.w("Callback", "Could not start call service", e)
             stopSelf()
         }
         return START_NOT_STICKY
@@ -44,7 +44,7 @@ class CallService : Service() {
                 ContextCompat.startForegroundService(
                     context, Intent(context, CallService::class.java).putExtra(EXTRA_CALLER, caller),
                 )
-            }.onFailure { Log.w("AssistCall", "Could not start call service", it) }
+            }.onFailure { Log.w("Callback", "Could not start call service", it) }
         }
 
         fun stop(context: Context) {

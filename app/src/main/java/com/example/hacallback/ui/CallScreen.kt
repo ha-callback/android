@@ -1,4 +1,4 @@
-package com.example.assistcall.ui
+package com.example.hacallback.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.example.assistcall.call.CallUiState
+import com.example.hacallback.call.CallUiState
 
 @Composable
 fun CallScreen(

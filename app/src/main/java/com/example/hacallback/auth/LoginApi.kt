@@ -1,4 +1,4 @@
-package com.example.assistcall.auth
+package com.example.hacallback.auth
 
 import android.net.Uri
 import org.json.JSONArray
@@ -128,16 +128,16 @@ object LoginApi {
     suspend fun pair(baseUrl: String, code: String): HaSession {
         val client = clientId(baseUrl)
         val result = Http.send(
-            "$baseUrl/api/assist_call/pair",
+            "$baseUrl/api/callback/pair",
             json = JSONObject().put("code", code).put("client_id", client),
         )
         return session(result, baseUrl, client, null)
     }
 
-    /** Parse assistcall://pair?url=...&code=... into (baseUrl, code). */
+    /** Parse hacallback://pair?url=...&code=... into (baseUrl, code). */
     fun parsePairingLink(link: String): Pair<String, String>? {
         val uri = Uri.parse(link)
-        if (uri.scheme != "assistcall" || uri.host != "pair") return null
+        if (uri.scheme != "hacallback" || uri.host != "pair") return null
         val url = uri.getQueryParameter("url")?.let(::normalize) ?: return null
         val code = uri.getQueryParameter("code") ?: return null
         return url to code

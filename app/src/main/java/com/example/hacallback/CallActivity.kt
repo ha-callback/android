@@ -1,4 +1,4 @@
-package com.example.assistcall
+package com.example.hacallback
 
 import android.Manifest
 import android.content.Intent
@@ -8,9 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.assistcall.call.CallManager
-import com.example.assistcall.ui.AppTheme
-import com.example.assistcall.ui.CallScreen
+import com.example.hacallback.call.CallManager
+import com.example.hacallback.ui.AppTheme
+import com.example.hacallback.ui.CallScreen
 
 /** Incoming / ongoing call screen. Shows over the lock screen. */
 class CallActivity : ComponentActivity() {
@@ -56,6 +56,6 @@ class CallActivity : ComponentActivity() {
     }
 
     companion object {
-        const val ACTION_ANSWER = "com.example.assistcall.ANSWER"
+        const val ACTION_ANSWER = "com.example.hacallback.ANSWER"
     }
 }

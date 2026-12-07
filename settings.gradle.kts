@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "AssistCall"
+rootProject.name = "Callback"
 include(":app")

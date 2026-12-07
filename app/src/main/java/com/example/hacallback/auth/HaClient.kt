@@ -1,9 +1,9 @@
-package com.example.assistcall.auth
+package com.example.hacallback.auth
 
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
-import com.example.assistcall.BuildConfig
+import com.example.hacallback.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import java.util.UUID
@@ -11,7 +11,7 @@ import kotlinx.coroutines.tasks.await
 import okhttp3.Request
 import org.json.JSONObject
 
-/** Calls to the Assist Call integration and to the push relay. */
+/** Calls to the Callback integration and to the push relay. */
 object HaClient {
     private val prefs get() = TokenStore.prefs
 
@@ -47,9 +47,9 @@ object HaClient {
             body.put("push_url", relay.first).put("relay_token", relay.second)
         }
         try {
-            Http.send("${session.baseUrl}/api/assist_call/devices", json = body, bearer = session.accessToken)
+            Http.send("${session.baseUrl}/api/callback/devices", json = body, bearer = session.accessToken)
         } catch (e: HttpException) {
-            if (e.status == 404) return "Install the Assist Call integration in Home Assistant"
+            if (e.status == 404) return "Install the Callback integration in Home Assistant"
             throw e
         }
         return when {
@@ -62,20 +62,20 @@ object HaClient {
     suspend fun unregister() {
         val s = runCatching { TokenStore.valid() }.getOrNull() ?: return
         runCatching {
-            Http.send("${s.baseUrl}/api/assist_call/devices/$deviceId", method = "DELETE", bearer = s.accessToken)
+            Http.send("${s.baseUrl}/api/callback/devices/$deviceId", method = "DELETE", bearer = s.accessToken)
         }
     }
 
     suspend fun decline(callId: String, reason: String) {
         val s = runCatching { TokenStore.valid() }.getOrNull() ?: return
         runCatching {
-            Http.send("${s.baseUrl}/api/assist_call/calls/$callId/decline?reason=$reason", bearer = s.accessToken)
+            Http.send("${s.baseUrl}/api/callback/calls/$callId/decline?reason=$reason", bearer = s.accessToken)
         }
     }
 
     suspend fun callSocketRequest(callId: String): Request {
         val s = TokenStore.valid()
-        val url = "${s.baseUrl}/api/assist_call/calls/$callId/ws"
+        val url = "${s.baseUrl}/api/callback/calls/$callId/ws"
             .replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
         return Request.Builder().url(url).header("Authorization", "Bearer ${s.accessToken}").build()
     }

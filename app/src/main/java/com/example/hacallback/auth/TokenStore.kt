@@ -1,4 +1,4 @@
-package com.example.assistcall.auth
+package com.example.hacallback.auth
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -43,7 +43,7 @@ class SignedOutException : Exception("Not signed in to Home Assistant")
 
 /** Stores the session encrypted with an Android Keystore key; refreshes tokens. */
 object TokenStore {
-    private const val KEY_ALIAS = "assist_call_session"
+    private const val KEY_ALIAS = "callback_session"
     private const val PREF_SESSION = "session"
 
     lateinit var prefs: SharedPreferences
@@ -53,7 +53,7 @@ object TokenStore {
     val session: StateFlow<HaSession?> = _session
 
     fun init(context: Context) {
-        prefs = context.getSharedPreferences("assist_call", Context.MODE_PRIVATE)
+        prefs = context.getSharedPreferences("callback", Context.MODE_PRIVATE)
         _session.value = prefs.getString(PREF_SESSION, null)?.let { stored ->
             runCatching { HaSession.fromJson(decrypt(stored)) }.getOrNull()
         }

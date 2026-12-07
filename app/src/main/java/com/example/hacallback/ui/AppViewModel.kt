@@ -1,15 +1,15 @@
-package com.example.assistcall.ui
+package com.example.hacallback.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.assistcall.auth.HaClient
-import com.example.assistcall.auth.HaSession
-import com.example.assistcall.auth.LoginApi
-import com.example.assistcall.auth.LoginField
-import com.example.assistcall.auth.LoginStep
-import com.example.assistcall.auth.SignedOutException
-import com.example.assistcall.auth.TokenStore
+import com.example.hacallback.auth.HaClient
+import com.example.hacallback.auth.HaSession
+import com.example.hacallback.auth.LoginApi
+import com.example.hacallback.auth.LoginField
+import com.example.hacallback.auth.LoginStep
+import com.example.hacallback.auth.SignedOutException
+import com.example.hacallback.auth.TokenStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -66,10 +66,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         values.value = values.value + (name to value)
     }
 
-    /** assistcall://pair?url=...&code=... from the QR code. */
+    /** hacallback://pair?url=...&code=... from the QR code. */
     fun pair(link: String) = launchBusy {
         val (url, code) = LoginApi.parsePairingLink(link)
-            ?: throw IllegalArgumentException("That is not an Assist Call pairing code")
+            ?: throw IllegalArgumentException("That is not a Callback pairing code")
         signedIn(LoginApi.pair(url, code))
     }
 

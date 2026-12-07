@@ -1,11 +1,11 @@
-package com.example.assistcall.call
+package com.example.hacallback.call
 
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.example.assistcall.auth.Http
-import com.example.assistcall.auth.HaClient
+import com.example.hacallback.auth.Http
+import com.example.hacallback.auth.HaClient
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -235,6 +235,6 @@ class CallSession(
     // endregion
 
     companion object {
-        private const val TAG = "AssistCall"
+        private const val TAG = "Callback"
     }
 }
