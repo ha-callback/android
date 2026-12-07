@@ -63,3 +63,7 @@ The home screen walks through these:
 - **Name and branding**: Home Assistant is a trademark of the Open Home
   Foundation. Don't present the app as official.
 - Replace the placeholder icon in `res/drawable/ic_launcher.xml`.
+
+## License
+
+[MIT](LICENSE)
