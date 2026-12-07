@@ -40,7 +40,10 @@ object HaClient {
             .put("device_id", deviceId)
             .put("name", deviceName(context))
             .put("platform", "android")
-            .put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
+            .put("manufacturer", Build.MANUFACTURER.replaceFirstChar { it.uppercase() })
+            .put("model", Build.MODEL)
+            .put("model_id", Build.DEVICE)
+            .put("os_version", "Android ${Build.VERSION.RELEASE}")
             .put("app_version", BuildConfig.VERSION_NAME)
         val relay = if (token != null) Relay.registration(token) else null
         if (relay != null) {
