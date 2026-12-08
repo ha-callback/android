@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import com.example.hacallback.BuildConfig
+import com.example.hacallback.debug.DebugLog
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import java.util.UUID
@@ -28,8 +29,13 @@ object HaClient {
 
     /** FCM token, or null when Firebase isn't configured in this build. */
     suspend fun fcmToken(context: Context): String? {
-        if (FirebaseApp.getApps(context).isEmpty()) return null
-        return runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull()
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            DebugLog.log("push", "Firebase isn't set up in this build; no push token")
+            return null
+        }
+        return runCatching { FirebaseMessaging.getInstance().token.await() }
+            .onFailure { DebugLog.log("push", "couldn't get a push token", it) }
+            .getOrNull()
     }
 
     /**
@@ -52,7 +58,11 @@ object HaClient {
         var result = Registration(hasPushToken = token != null)
         if (token != null) {
             val relayUrl = relayUrl(session)
-            if (relayUrl != null) {
+            if (relayUrl == null) {
+                // Home Assistant has its own Firebase service account (own
+                // build): it sends the push itself, like APNs for iOS.
+                body.put("fcm_token", token)
+            } else {
                 result = result.copy(relayHost = ServerAddress.host(relayUrl))
                 try {
                     val (pushUrl, relayToken) = Relay.registration(relayUrl, token)
@@ -62,6 +72,11 @@ object HaClient {
                 }
             }
         }
+        DebugLog.log(
+            "register",
+            "push token: ${if (token != null) "yes" else "none"}, relay: ${result.relayHost ?: "none"}" +
+                (result.relayError?.let { " (failed: $it)" } ?: ""),
+        )
         val reply = Http.send("${session.baseUrl}/api/callback/devices", json = body, bearer = session.accessToken)
         return result.copy(entityId = (reply as? JSONObject)?.optString("entity_id")?.ifEmpty { null })
     }
@@ -86,6 +101,28 @@ object HaClient {
         runCatching {
             Http.send("${s.baseUrl}/api/callback/devices/$deviceId", method = "DELETE", bearer = s.accessToken)
         }
+    }
+
+    /** Ask Home Assistant to start a call with this phone ("Call home"); returns the call id. */
+    suspend fun startCall(): String {
+        val s = TokenStore.valid()
+        val reply = try {
+            Http.send("${s.baseUrl}/api/callback/calls", json = JSONObject().put("device_id", deviceId), bearer = s.accessToken)
+        } catch (e: HttpException) {
+            throw when {
+                e.status == 404 && e.message == "Unknown device" -> HttpException(
+                    404,
+                    "this phone isn't registered with Home Assistant. Reopen the app to register it, then try again",
+                )
+                e.status == 404 || e.status == 405 -> HttpException(
+                    e.status,
+                    "update the Callback integration in Home Assistant (0.5.0 or newer), then open this app again",
+                )
+                else -> e
+            }
+        }
+        return (reply as? JSONObject)?.optString("call_id")?.ifEmpty { null }
+            ?: throw HttpException(0, "Unexpected response")
     }
 
     suspend fun decline(callId: String, reason: String) {

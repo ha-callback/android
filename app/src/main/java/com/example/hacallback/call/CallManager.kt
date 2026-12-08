@@ -8,7 +8,6 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.telecom.DisconnectCause
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
@@ -16,6 +15,8 @@ import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import com.example.hacallback.CallActivity
 import com.example.hacallback.auth.HaClient
+import com.example.hacallback.debug.DebugLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,6 @@ data class CallUiState(
  * and the call session. One call at a time.
  */
 object CallManager {
-    private const val TAG = "Callback"
 
     private lateinit var app: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -52,8 +52,9 @@ object CallManager {
 
     private val _state = MutableStateFlow<CallUiState?>(null)
     val state: StateFlow<CallUiState?> = _state
-    private val _lastTranscript = MutableStateFlow<List<CallUiState.Line>>(emptyList())
-    val lastTranscript: StateFlow<List<CallUiState.Line>> = _lastTranscript
+    val history = CallHistory()
+    /** Why "Call home" failed, for an alert. */
+    val callError = MutableStateFlow<String?>(null)
 
     private var current: Call? = null
 
@@ -71,7 +72,7 @@ object CallManager {
         app = context.applicationContext
         callsManager = runCatching {
             CallsManager(app).apply { registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE) }
-        }.onFailure { Log.w(TAG, "Telecom unavailable; using notifications only", it) }.getOrNull()
+        }.onFailure { DebugLog.log("telecom", "unavailable; using notifications only", it) }.getOrNull()
     }
 
     // region Incoming
@@ -84,6 +85,7 @@ object CallManager {
         val call = Call(callId, caller)
         current = call
         call.session = CallSession(app, callId, sessionListener(call))
+        history.start(callId, caller)
         _state.value = CallUiState(caller, CallUiState.Phase.RINGING)
 
         // Connect while ringing so Home Assistant can stop the ringing if
@@ -98,12 +100,12 @@ object CallManager {
         call.telecomJob = scope.launch { addToTelecom(call) }
     }
 
-    private suspend fun addToTelecom(call: Call) {
+    private suspend fun addToTelecom(call: Call, outgoing: Boolean = false) {
         val manager = callsManager ?: return
         val attributes = CallAttributesCompat(
             call.caller,
             Uri.fromParts("hacallback", call.callId, null),
-            CallAttributesCompat.DIRECTION_INCOMING,
+            if (outgoing) CallAttributesCompat.DIRECTION_OUTGOING else CallAttributesCompat.DIRECTION_INCOMING,
             CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
         )
         try {
@@ -123,9 +125,45 @@ object CallManager {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e // The call ended.
         } catch (e: Exception) {
-            Log.w(TAG, "Could not add call to Telecom", e)
+            DebugLog.log("telecom", "could not add the call", e)
         }
+    }
+
+    // endregion
+
+    // region Outgoing
+
+    /** "Call home": Home Assistant's assistant, until either side hangs up. */
+    fun callHome() = scope.launch {
+        if (current != null) return@launch
+        DebugLog.log("telecom", "Call home: starting outgoing call")
+        val callId = try {
+            HaClient.startCall()
+        } catch (e: Exception) {
+            DebugLog.log("telecom", "outgoing call failed", e)
+            callError.value = "Couldn't call Home Assistant: ${e.message ?: e}"
+            return@launch
+        }
+        if (current != null) return@launch
+        val call = Call(callId, "Home Assistant")
+        current = call
+        call.session = CallSession(app, callId, sessionListener(call))
+        history.start(callId, call.caller)
+        _state.value = CallUiState(call.caller, CallUiState.Phase.CONNECTING)
+        call.answered = true
+        CallService.start(app, call.caller)
+        try {
+            call.session.answer()
+        } catch (e: Exception) {
+            DebugLog.log("call", "could not start audio", e)
+            finish(call, "failed", notifyServer = true)
+            return@launch
+        }
+        call.telecomJob = scope.launch { addToTelecom(call, outgoing = true) }
+        app.startActivity(Intent(app, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     // endregion
@@ -150,7 +188,7 @@ object CallManager {
         try {
             call.session.answer()
         } catch (e: Exception) {
-            Log.w(TAG, "Could not start audio", e)
+            DebugLog.log("call", "could not start audio", e)
             finish(call, "failed", notifyServer = true)
             return
         }
@@ -219,6 +257,7 @@ object CallManager {
 
         override fun onTranscript(role: String, text: String) {
             _state.update { it?.copy(transcript = it.transcript + CallUiState.Line(role, text)) }
+            history.addLine(call.callId, role, text)
         }
 
         override fun onConnected() {
@@ -242,6 +281,7 @@ object CallManager {
     private fun finish(call: Call, reason: String, notifyServer: Boolean) {
         if (call.ended) return
         call.ended = true
+        DebugLog.log("call", "ended: $reason")
         call.ringJob?.cancel()
 
         if (notifyServer) {
@@ -273,7 +313,7 @@ object CallManager {
 
         Notifications.cancelIncoming(app)
         CallService.stop(app)
-        _lastTranscript.value = _state.value?.transcript.orEmpty()
+        history.end(call.callId)
         _state.value = null
         if (current === call) current = null
     }

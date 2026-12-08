@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.hacallback.auth.HaClient
@@ -14,6 +13,8 @@ import com.example.hacallback.auth.OAuthRequest
 import com.example.hacallback.auth.RegistrationStatus
 import com.example.hacallback.auth.SignedOutException
 import com.example.hacallback.auth.TokenStore
+import com.example.hacallback.call.CallManager
+import com.example.hacallback.debug.DebugLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -35,7 +36,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             TokenStore.prefs.edit().putString(PREF_PENDING_LOGIN, request.toJson()).apply()
             loginPage.value = request.authorizeUrl
         },
-        log = { Log.i(TAG, it) },
+        log = { DebugLog.log("login", it) },
     )
 
     /** Exchanging the sign-in code or pairing code for tokens. */
@@ -118,11 +119,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         TokenStore.session.value?.let { LoginApi.revoke(it) }
         TokenStore.set(null)
         HaClient.clearRelayCache()
+        CallManager.history.clear()
         registration.value = RegistrationStatus.NOT_REGISTERED
     }
 
     private companion object {
-        const val TAG = "Callback"
         const val PREF_PENDING_LOGIN = "pending_login"
     }
 }

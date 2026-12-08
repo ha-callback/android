@@ -8,9 +8,9 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.example.hacallback.debug.DebugLog
 
 /** Keeps the app (and microphone) alive while a call is connected. */
 class CallService : Service() {
@@ -30,7 +30,7 @@ class CallService : Service() {
         try {
             ServiceCompat.startForeground(this, Notifications.ID_ONGOING, Notifications.ongoing(this, caller), types)
         } catch (e: Exception) {
-            Log.w("Callback", "Could not start call service", e)
+            DebugLog.log("call", "could not start the call service", e)
             stopSelf()
         }
         return START_NOT_STICKY
@@ -44,7 +44,7 @@ class CallService : Service() {
                 ContextCompat.startForegroundService(
                     context, Intent(context, CallService::class.java).putExtra(EXTRA_CALLER, caller),
                 )
-            }.onFailure { Log.w("Callback", "Could not start call service", it) }
+            }.onFailure { DebugLog.log("call", "could not start the call service", it) }
         }
 
         fun stop(context: Context) {

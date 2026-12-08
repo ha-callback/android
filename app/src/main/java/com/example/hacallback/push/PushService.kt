@@ -1,9 +1,9 @@
 package com.example.hacallback.push
 
-import android.util.Log
 import com.example.hacallback.auth.HaClient
 import com.example.hacallback.auth.TokenStore
 import com.example.hacallback.call.CallManager
+import com.example.hacallback.debug.DebugLog
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +29,7 @@ class PushService : FirebaseMessagingService() {
         if (TokenStore.session.value == null) return
         scope.launch {
             runCatching { HaClient.register(applicationContext, token) }
-                .onFailure { Log.w("Callback", "Re-registering failed", it) }
+                .onFailure { DebugLog.log("push", "re-registering with the new token failed", it) }
         }
     }
 }

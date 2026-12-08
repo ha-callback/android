@@ -14,7 +14,7 @@ import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
+import com.example.hacallback.debug.DebugLog
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -168,7 +168,7 @@ class CallAudio(private val context: Context) : CallPlayback {
                 if (chunk == null) {
                     if (stream.ended && stream.chunks.isEmpty()) break
                     if (SystemClock.uptimeMillis() - waitingSince > STALL_MS) {
-                        Log.w(TAG, "No audio for ${STALL_MS / 1000} s; giving up on this clip")
+                        DebugLog.log("audio", "no audio for ${STALL_MS / 1000} s; giving up on this clip")
                         break
                     }
                     continue
@@ -196,7 +196,7 @@ class CallAudio(private val context: Context) : CallPlayback {
                 interrupted = !current(stream.gen)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Playback failed", e)
+            DebugLog.log("audio", "playback failed", e)
         } finally {
             runCatching { if (interrupted) { track.pause(); track.flush() } else track.stop() }
             track.release()
@@ -224,7 +224,7 @@ class CallAudio(private val context: Context) : CallPlayback {
                     if (!current(gen)) { interrupted = true; break }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Could not play $file", e)
+                DebugLog.log("audio", "could not play $file", e)
             } finally {
                 player.release()
                 file.delete()
@@ -244,6 +244,5 @@ class CallAudio(private val context: Context) : CallPlayback {
         const val RATE = 16000
         /** A clip that gets no audio for this long is given up on. */
         private const val STALL_MS = 30_000L
-        private const val TAG = "Callback"
     }
 }

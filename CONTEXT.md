@@ -88,19 +88,38 @@ Gradle is 9.5.1 so it runs on Java 25 (Android Studio's bundled JBR is 25;
 Gradle 8.14 stops at 24). Don't go past 9.5 while the Android Gradle plugin
 is 8.x: Gradle 9.6 removed an internal API it uses. Moving to AGP 9 lifts
 that, and clears the "multi-string notation" deprecation warnings (from
-AGP, not our scripts) before Gradle 10. Push needs a Firebase
-project (`google-services.json`, not committed); see `README.md`.
+AGP, not our scripts) before Gradle 10.
+
+Firebase: push (FCM) and crash reports (Crashlytics). `app/google-services.json`
+in git is a placeholder (package `com.example.hacallback`, `YOUR_API_KEY`);
+the user's real one sits on top locally with `git update-index
+--skip-worktree`, so never stage it. With the placeholder, Crashlytics
+collection and the release mapping upload are off (`hasFirebase` in
+`app/build.gradle.kts`). The application id comes from `applicationId` in
+`local.properties` (the user's is `com.sushant.ha_callback`), defaulting to
+`com.example.hacallback`; the namespace stays `com.example.hacallback`.
+
+Push, like iOS: when Home Assistant gives a `relay_url` the app registers
+with the relay (`push_url` + `relay_token`); otherwise it sends its raw
+`fcm_token` and Home Assistant sends FCM itself with the user's Firebase
+service account (integration 0.14.0+, own-build mode). Confirmed working on
+the user's Samsung (2026-12-08).
 
 ```
 CallbackApp, MainActivity, CallActivity (lock-screen call UI)
 auth/   HaClient (register, relay), LoginApi (token exchange, QR pairing, server
         check), ServerAddress (https-then-http candidates, find), OAuthRequest
         (PKCE), Registration (status text, Retry), TokenStore, Http
-call/   CallManager (Telecom), CallService, CallSession (socket), CallProtocol
+debug/  DebugLog (rolling log: logcat + files/callback-debug.log; shared from
+        Settings > Debug through a FileProvider), DebugLogBuffer (testable core)
+call/   CallManager (Telecom; incoming, and "Call home" outgoing), CallHistory
+        (Calls tab, in memory), CallService, CallSession (socket), CallProtocol
         (messages), CallAudio (streamed playback, mic), Tone, Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
-ui/     RootScreen (login, home), LoginModel (address prompt, http warning),
-        CallScreen, AppViewModel, Theme
+ui/     RootScreen (login, permissions), LoginModel (address prompt, http
+        warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab
+        (list, call detail), SettingsTab, DebugScreen, CallFormat, CallScreen,
+        AppViewModel, Theme
 ```
 
 ## Status: catching up with iOS (2026-12-08)
@@ -134,7 +153,15 @@ The user asked for feature parity with the iOS app, in phases:
    again when a network comes back. Known gap in the integration: it only
    sends `relay_url` when it has no APNs key of its own, so with one,
    Android falls back to the built-in relay.
-3. Screens: Home / Calls / Settings tabs, Settings like iOS, debug log.
+3. **Screens (done; on the Samsung, tabs not screenshotted yet).** Home,
+   Calls and Settings tabs like iOS, each with its own back stack
+   (`SignedInScreen`). Home: a big "Call home" button (`POST
+   /api/callback/calls`, then an outgoing Telecom call). Calls: the call in
+   progress and earlier calls with what was said; kept in memory only until
+   phase 5. Settings: name, entity ID, server, connection (http warning),
+   status with Retry, permissions, sign out (asks first, clears Calls); the
+   bug button opens Debug (view, share the log). All app logging goes
+   through `DebugLog`.
 4. In-call screen: transcript, listening/speaking, progress bar, mute, speaker.
 5. Call history (encrypted), saved audio and replay.
 

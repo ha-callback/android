@@ -37,8 +37,8 @@ class RegistrationStatusTest {
     }
 
     @Test
-    fun noRelayIsSaid() {
-        assertEquals("Registered, but no push relay is configured", RegistrationStatus.of(registered(relayHost = null)).text)
+    fun withoutARelayHomeAssistantPushesItself() {
+        assertEquals("Ready to receive calls", RegistrationStatus.of(registered(relayHost = null)).text)
     }
 
     @Test

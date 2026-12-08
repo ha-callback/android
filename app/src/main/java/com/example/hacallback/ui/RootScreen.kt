@@ -74,23 +74,6 @@ fun RootScreen(model: AppViewModel) {
     if (session == null) LoginScreen(model) else SignedInScreen(model)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SignedInScreen(model: AppViewModel) {
-    Scaffold(topBar = { TopAppBar(title = { Text("Callback") }) }) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            HomeScreen(model)
-            Spacer(Modifier.size(16.dp))
-        }
-    }
-}
-
 /** Same as the iOS app: scan the pairing QR code, or log in on Home Assistant's own page. */
 @Composable
 private fun LoginScreen(model: AppViewModel) {
@@ -235,73 +218,9 @@ private fun scanQr(context: Context, model: AppViewModel) {
         .addOnFailureListener { model.login.error.value = "Scanner unavailable: ${it.message}" }
 }
 
-@Composable
-private fun HomeScreen(model: AppViewModel) {
-    val context = LocalContext.current
-    val session by model.session.collectAsStateWithLifecycle()
-    val registration by model.registration.collectAsStateWithLifecycle()
-    val registering by model.registering.collectAsStateWithLifecycle()
-    val name by model.deviceName.collectAsStateWithLifecycle()
-    val transcript by CallManager.lastTranscript.collectAsStateWithLifecycle()
-
-    // Re-check permissions whenever we come back from Settings.
-    var refresh by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        refresh++
-        onPauseOrDispose { }
-    }
-
-    Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Home Assistant", style = MaterialTheme.typography.titleMedium)
-            Text(Uri.parse(session?.baseUrl ?: "").host ?: "", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                registration.text,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (registration.failed) MaterialTheme.colorScheme.error else Color.Unspecified,
-            )
-            if (registration.failed) {
-                OutlinedButton(onClick = model::register, enabled = !registering) {
-                    Text("Retry")
-                    if (registering) {
-                        Spacer(Modifier.size(8.dp))
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = name,
-                onValueChange = model::setDeviceName,
-                label = { Text("Name in Home Assistant") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FilledTonalButton(onClick = model::register) { Text("Save and register again") }
-        }
-    }
-
-    androidx.compose.runtime.key(refresh) { Permissions(context) }
-
-    if (transcript.isNotEmpty()) {
-        Card {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Last call", style = MaterialTheme.typography.titleMedium)
-                transcript.forEach { TranscriptLine(it.role, it.text) }
-            }
-        }
-    }
-
-    HorizontalDivider()
-    Text(
-        "Use the \"Test call\" button on this phone's device page in Home Assistant to try it.",
-        style = MaterialTheme.typography.bodySmall,
-    )
-    OutlinedButton(onClick = { model.signOut() }) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
-}
-
 /** The three things that must be allowed for calls to ring and work. */
 @Composable
-private fun Permissions(context: Context) {
+fun Permissions(context: Context) {
     val granted = { permission: String ->
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     }
@@ -317,31 +236,27 @@ private fun Permissions(context: Context) {
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifications = it }
 
     if (mic && notifications && fullScreen) return
-    Card {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Allow these so calls can ring", style = MaterialTheme.typography.titleMedium)
-            if (!notifications && Build.VERSION.SDK_INT >= 33) {
-                Button(onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                    Text("Allow notifications")
-                }
+    Section(
+        "Allow these so calls can ring",
+        footer = "Some phones also stop apps in the background. If calls don't ring, set Callback's " +
+            "battery usage to \"Unrestricted\".",
+    ) {
+        if (!notifications && Build.VERSION.SDK_INT >= 33) {
+            Button(onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                Text("Allow notifications")
             }
-            if (!fullScreen) {
-                Button(onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")),
-                    )
-                }) { Text("Allow full-screen calls") }
+        }
+        if (!fullScreen) {
+            Button(onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")),
+                )
+            }) { Text("Allow full-screen calls") }
+        }
+        if (!mic) {
+            Button(onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
+                Text("Allow microphone")
             }
-            if (!mic) {
-                Button(onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
-                    Text("Allow microphone")
-                }
-            }
-            Text(
-                "Some phones also stop apps in the background. If calls don't ring, set Callback's " +
-                    "battery usage to \"Unrestricted\".",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
 }

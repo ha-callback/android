@@ -25,11 +25,20 @@ Implements the integration's protocol spec (`spec/openapi.yaml` and
 
 ## Build
 
-1. In `app/build.gradle.kts` set `applicationId` and `RELAY_URL` (your
-   deployed relay).
+1. Put your application id in `local.properties` (not committed), e.g.
+   `applicationId=com.yourname.callback`, and set `RELAY_URL` (your deployed
+   relay) in `app/build.gradle.kts`.
 2. Firebase console → add an Android app with that package name → download
-   `google-services.json` into `app/`. It's git-ignored. Without it the app
-   builds and signs in, but can't receive calls.
+   `google-services.json` over the placeholder in `app/`, and keep it out of
+   commits:
+
+   ```bash
+   git update-index --skip-worktree app/google-services.json
+   ```
+
+   With the placeholder the app builds and signs in, but can't receive calls,
+   and crash reporting (Firebase Crashlytics) stays off. Release builds
+   upload their R8 mapping to Crashlytics.
 3. Build:
 
 ```bash
