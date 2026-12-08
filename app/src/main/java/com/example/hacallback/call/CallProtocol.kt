@@ -1,0 +1,165 @@
+package com.example.hacallback.call
+
+import org.json.JSONObject
+
+/** Plays what Home Assistant sends. Callbacks run on the protocol's thread. */
+interface CallPlayback {
+    /** Start an item that plays as its audio arrives. */
+    fun beginStream(rate: Int, channels: Int): PlaybackStream
+    fun playTone(tone: Tone, done: () -> Unit)
+    /** Stop at once and drop everything queued, without calling their `done`. */
+    fun stopPlayback()
+}
+
+interface PlaybackStream {
+    fun append(pcm: ByteArray)
+    /** No more audio; [done] runs once the last of it has been heard. */
+    fun end(done: () -> Unit)
+}
+
+/**
+ * The call protocol (the integration's spec/asyncapi.yaml), without the socket
+ * or the audio hardware, so it can be tested on its own. Same behaviour as the
+ * iOS app's CallSession. Not thread-safe: call everything from one thread,
+ * except [shouldSendMicrophone] and [heard], which the microphone thread uses.
+ */
+class CallProtocol(
+    private val playback: CallPlayback,
+    private val send: (JSONObject) -> Unit,
+    private val events: Events,
+    private val log: (String) -> Unit,
+) {
+    interface Events {
+        fun onTranscript(role: String, text: String)
+        /** Home Assistant ended the call: hangup or cancel. [answeredElsewhere] for cancel by another phone. */
+        fun onRemoteEnd(hangup: Boolean, answeredElsewhere: Boolean)
+        /** Fetch and play media, then call [played] with [id]. */
+        fun onPlayUrl(url: String, id: Int)
+    }
+
+    private var incoming: Pair<Int, PlaybackStream>? = null
+
+    @Volatile var listening = false
+        private set
+    /** Barge-in: the microphone streams for the whole call, not only while listening. */
+    @Volatile var streamMic = false
+        private set
+
+    // Microphone level, logged every 2 s while listening (a dead mic shows as "silent").
+    private var levelPeak = 0
+    private var levelBytes = 0
+
+    /** Whether microphone audio should go to Home Assistant now. */
+    fun shouldSendMicrophone(muted: Boolean) = !muted && (listening || streamMic)
+
+    fun handle(text: String) {
+        val msg = runCatching { JSONObject(text) }.getOrNull() ?: return
+        val id = msg.optInt("id")
+        when (val type = msg.optString("type")) {
+            "audio_start" -> {
+                val rate = msg.optInt("rate", 16000)
+                val channels = msg.optInt("channels", 1)
+                incoming = id to playback.beginStream(rate, channels)
+                log("receiving clip $id: rate=$rate channels=$channels")
+            }
+            "audio_end" -> {
+                val item = incoming
+                if (item == null || item.first != id) {
+                    log("clip $id ended without audio_start; skipping")
+                    return played(id)
+                }
+                incoming = null
+                item.second.end {
+                    log("clip $id played")
+                    played(id)
+                }
+            }
+            "tone" -> {
+                val tone = Tone.named(msg.optString("name"))
+                log("tone ${tone.name.lowercase()}")
+                playback.playTone(tone) { played(id) }
+            }
+            "play_url" -> {
+                val url = msg.optString("url")
+                log("media to play: $url")
+                events.onPlayUrl(url, id)
+            }
+            "listen" -> {
+                val tone = msg.optBoolean("tone", true)
+                log("listening (tone=$tone)")
+                if (tone) playback.playTone(Tone.LISTEN) {}
+                synchronized(this) { levelPeak = 0; levelBytes = 0 }
+                listening = true
+            }
+            "stream_mic" -> {
+                streamMic = msg.optBoolean("enabled", false)
+                log("stream microphone for the whole call: $streamMic")
+            }
+            "stop_playback" -> {
+                log("Home Assistant heard you: stopping playback")
+                // Home Assistant counts interrupted items as finished: no `played`.
+                incoming = null
+                playback.stopPlayback()
+            }
+            "stop_listening" -> {
+                log("stop listening")
+                listening = false
+            }
+            "transcript" -> {
+                val role = msg.optString("role")
+                val line = msg.optString("text")
+                log("transcript $role: $line")
+                events.onTranscript(role, line)
+            }
+            "hangup" -> {
+                log("Home Assistant hung up: ${msg.optString("reason")}")
+                listening = false
+                events.onRemoteEnd(hangup = true, answeredElsewhere = false)
+            }
+            "cancel" -> {
+                val reason = msg.optString("reason")
+                log("Home Assistant cancelled the call: $reason")
+                events.onRemoteEnd(hangup = false, answeredElsewhere = reason == "answered_elsewhere")
+            }
+            else -> log("unknown message: $type")
+        }
+    }
+
+    /** Binary frame: audio for the clip being received. */
+    fun handle(bytes: ByteArray) {
+        incoming?.second?.append(bytes)
+    }
+
+    fun played(id: Int) = send(JSONObject().put("type", "played").put("id", id))
+
+    /**
+     * Microphone audio (16 kHz 16-bit mono) captured while listening. Logs the
+     * peak level every 2 seconds. On the microphone thread.
+     */
+    fun heard(pcm: ByteArray, length: Int = pcm.size) {
+        if (!listening) return
+        var peak = 0
+        var i = 0
+        while (i + 1 < length) {
+            val sample = (pcm[i].toInt() and 0xff) or (pcm[i + 1].toInt() shl 8)
+            val level = kotlin.math.abs(sample.toShort().toInt())
+            if (level > peak) peak = level
+            i += 2
+        }
+        val report = synchronized(this) {
+            levelPeak = maxOf(levelPeak, peak)
+            levelBytes += length
+            if (levelBytes < LEVEL_EVERY_BYTES) return
+            val percent = levelPeak * 100 / Short.MAX_VALUE
+            levelPeak = 0
+            levelBytes = 0
+            percent
+        }
+        log(if (report == 0) "microphone level 0% (silent)" else "microphone level $report%")
+    }
+
+    companion object {
+        /** 2 seconds of 16 kHz 16-bit mono. */
+        const val LEVEL_EVERY_BYTES = 16000 * 2 * 2
+    }
+}

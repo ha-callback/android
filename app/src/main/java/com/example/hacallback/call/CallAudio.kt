@@ -18,6 +18,7 @@ import android.util.Log
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.max
@@ -28,10 +29,12 @@ import kotlin.math.min
  *
  * Capture uses the VOICE_COMMUNICATION source (echo cancellation and noise
  * suppression on most phones) at what Home Assistant's speech-to-text expects:
- * 16 kHz, 16-bit, mono PCM. Playback accepts PCM at any rate, one item at a
- * time, and reports completion on the main thread.
+ * 16 kHz, 16-bit, mono PCM. Playback is a queue of items played in order:
+ * clips stream as their audio arrives (16-bit PCM at any rate), tones and
+ * downloaded files; each reports completion on the main thread.
+ * [stopPlayback] (barge-in) cuts the current item off and drops the rest.
  */
-class CallAudio(private val context: Context) {
+class CallAudio(private val context: Context) : CallPlayback {
     private val main = Handler(Looper.getMainLooper())
     private val playback = Executors.newSingleThreadExecutor()
     private val audioManager = context.getSystemService(AudioManager::class.java)
@@ -91,25 +94,124 @@ class CallAudio(private val context: Context) {
         playback.shutdownNow()
     }
 
-    /** Play 16-bit little-endian PCM; [done] runs on the main thread. */
-    fun playPcm(pcm: ByteArray, rate: Int, channels: Int, done: () -> Unit) {
+    // region Playback (CallPlayback)
+
+    /**
+     * Bumped by [stopPlayback]: items from an older generation stop at once
+     * (or are skipped if still queued) and don't report `done`.
+     */
+    @Volatile private var generation = 0
+
+    private fun current(gen: Int) = gen == generation && !stopped
+
+    override fun beginStream(rate: Int, channels: Int): PlaybackStream {
+        val stream = Stream(rate, channels, generation)
+        playback.execute { playStream(stream) }
+        return stream
+    }
+
+    override fun playTone(tone: Tone, done: () -> Unit) {
+        val gen = generation
         playback.execute {
-            try {
-                playBlocking(pcm, rate, channels)
-            } catch (e: Exception) {
-                Log.w(TAG, "Playback failed", e)
-            }
-            main.post(done)
+            if (!current(gen)) return@execute
+            val stream = Stream(RATE, 1, gen)
+            stream.append(tone.pcm(RATE))
+            stream.end(done)
+            playStream(stream)
         }
     }
 
-    fun playTone(tone: Tone, done: () -> Unit) = playPcm(tone.pcm(RATE), RATE, 1, done)
+    override fun stopPlayback() {
+        generation++
+    }
+
+    /** Clip audio as it arrives from Home Assistant; played in order with everything else. */
+    private class Stream(val rate: Int, val channels: Int, val gen: Int) : PlaybackStream {
+        val chunks = LinkedBlockingQueue<ByteArray>()
+        @Volatile var done: (() -> Unit)? = null
+        @Volatile var ended = false
+
+        override fun append(pcm: ByteArray) {
+            chunks.add(pcm)
+        }
+
+        override fun end(done: () -> Unit) {
+            this.done = done
+            ended = true
+            chunks.add(ByteArray(0)) // wake the player
+        }
+    }
+
+    /** On the playback thread: write the stream to an AudioTrack until it ends. */
+    private fun playStream(stream: Stream) {
+        if (!current(stream.gen)) return
+        val mask = if (stream.channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
+        val minBuffer = AudioTrack.getMinBufferSize(stream.rate, mask, AudioFormat.ENCODING_PCM_16BIT)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(voiceAttributes())
+            .setAudioFormat(
+                AudioFormat.Builder().setSampleRate(stream.rate).setChannelMask(mask)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(max(minBuffer, 8192))
+            .build()
+        val frameBytes = 2 * stream.channels
+        var frames = 0L
+        var interrupted = false
+        try {
+            track.play()
+            var waitingSince = SystemClock.uptimeMillis()
+            while (true) {
+                if (!current(stream.gen)) { interrupted = true; break }
+                val chunk = stream.chunks.poll(200, TimeUnit.MILLISECONDS)
+                if (chunk == null) {
+                    if (stream.ended && stream.chunks.isEmpty()) break
+                    if (SystemClock.uptimeMillis() - waitingSince > STALL_MS) {
+                        Log.w(TAG, "No audio for ${STALL_MS / 1000} s; giving up on this clip")
+                        break
+                    }
+                    continue
+                }
+                waitingSince = SystemClock.uptimeMillis()
+                var offset = 0
+                while (offset < chunk.size) {
+                    if (!current(stream.gen)) { interrupted = true; break }
+                    val n = track.write(chunk, offset, min(4096, chunk.size - offset))
+                    if (n <= 0) break
+                    offset += n
+                }
+                frames += offset / frameBytes
+                if (interrupted) break
+                if (stream.ended && stream.chunks.isEmpty()) break
+            }
+            if (!interrupted) {
+                // Wait until the last sample has actually been heard.
+                val deadline = SystemClock.uptimeMillis() + 2000 + frames * 1000L / stream.rate
+                while (current(stream.gen) && (track.playbackHeadPosition.toLong() and 0xffffffffL) < frames &&
+                    SystemClock.uptimeMillis() < deadline
+                ) {
+                    Thread.sleep(20)
+                }
+                interrupted = !current(stream.gen)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Playback failed", e)
+        } finally {
+            runCatching { if (interrupted) { track.pause(); track.flush() } else track.stop() }
+            track.release()
+        }
+        if (!interrupted) stream.done?.let { main.post(it) }
+    }
 
     /** Play a downloaded audio file (mp3, wav, ...). */
     fun playFile(file: File, done: () -> Unit) {
+        val gen = generation
         playback.execute {
+            if (!current(gen)) { file.delete(); return@execute }
             val finished = CountDownLatch(1)
             val player = MediaPlayer()
+            var interrupted = false
             try {
                 player.setAudioAttributes(voiceAttributes())
                 player.setDataSource(file.path)
@@ -117,49 +219,21 @@ class CallAudio(private val context: Context) {
                 player.setOnErrorListener { _, _, _ -> finished.countDown(); true }
                 player.prepare()
                 player.start()
-                finished.await(max(player.duration, 0) + 5000L, TimeUnit.MILLISECONDS)
+                val deadline = SystemClock.uptimeMillis() + max(player.duration, 0) + 5000L
+                while (!finished.await(100, TimeUnit.MILLISECONDS) && SystemClock.uptimeMillis() < deadline) {
+                    if (!current(gen)) { interrupted = true; break }
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Could not play $file", e)
             } finally {
                 player.release()
                 file.delete()
             }
-            main.post(done)
+            if (!interrupted) main.post(done)
         }
     }
 
-    private fun playBlocking(pcm: ByteArray, rate: Int, channels: Int) {
-        if (stopped || pcm.isEmpty()) return
-        val mask = if (channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
-        val minBuffer = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(voiceAttributes())
-            .setAudioFormat(
-                AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build(),
-            )
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(max(minBuffer, 8192))
-            .build()
-        try {
-            track.play()
-            var offset = 0
-            while (offset < pcm.size && !stopped) {
-                val n = track.write(pcm, offset, min(4096, pcm.size - offset))
-                if (n <= 0) break
-                offset += n
-            }
-            // Wait until the last sample has actually been played.
-            val frames = pcm.size / (2 * channels)
-            val deadline = SystemClock.uptimeMillis() + 2000 + frames * 1000L / rate
-            while (!stopped && track.playbackHeadPosition < frames && SystemClock.uptimeMillis() < deadline) {
-                Thread.sleep(20)
-            }
-        } finally {
-            runCatching { track.stop() }
-            track.release()
-        }
-    }
+    // endregion
 
     private fun voiceAttributes() = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -168,6 +242,8 @@ class CallAudio(private val context: Context) {
 
     companion object {
         const val RATE = 16000
+        /** A clip that gets no audio for this long is given up on. */
+        private const val STALL_MS = 30_000L
         private const val TAG = "Callback"
     }
 }

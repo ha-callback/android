@@ -79,7 +79,7 @@ Kotlin and Jetpack Compose. minSdk 28, target/compileSdk 36. The application
 id is the placeholder `com.example.hacallback`.
 
 ```bash
-./gradlew assembleDebug lintDebug
+./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
 
 CI (`.github/workflows/build.yml`) runs that on JDK 21. Push needs a Firebase
@@ -88,32 +88,44 @@ project (`google-services.json`, not committed); see `README.md`.
 ```
 CallbackApp, MainActivity, CallActivity (lock-screen call UI)
 auth/   HaClient, LoginApi (OAuth + QR pairing), TokenStore, Http
-call/   CallManager (Telecom), CallService, CallSession (WebSocket protocol),
-        CallAudio, Tone, Notifications, CallActionReceiver
+call/   CallManager (Telecom), CallService, CallSession (socket), CallProtocol
+        (messages), CallAudio (streamed playback, mic), Tone, Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
 ui/     RootScreen, CallScreen, AppViewModel, Theme
 ```
 
-## Status: behind the protocol (deliberately parked)
+## Status: catching up with iOS (2026-12-08)
 
-The user said to "leave android for now", so the next items are on hold until
-they ask. Android still uses the older protocol subset. In
-`call/CallSession.kt` `handle()`:
+The user asked for feature parity with the iOS app, in phases:
 
-- **Streamed playback**: binary audio is buffered until `audio_end`, then
-  played. Home Assistant now streams speech while it's synthesized, so play
-  pieces as they arrive (like iOS's `beginStream` / `appendStream` /
-  `endStream`), and send `played{id}` when the item finishes.
-- **`stream_mic{enabled}`**: not handled. When enabled, stream the mic for
-  the whole call (with AEC, `VOICE_COMMUNICATION` source), not only while
-  `listening`.
-- **`stop_playback`**: not handled. Stop and flush playback at once, and
-  report `played` for what was cut off.
-- **`listen{tone}`**: always beeps. Respect `tone: false`.
-- **`log{message}`**: optional. Send app log lines to Home Assistant for
-  diagnostics.
+1. **Calls (done, not yet tried on a phone).** `call/CallProtocol` holds the
+   message handling with no Android dependencies, so it's unit tested; it
+   drives `CallPlayback` (implemented by `CallAudio`) and `CallSession` wires
+   it to the socket. Clips stream: `beginStream` / `append` / `end`, `played`
+   once the last sample is heard. `stop_playback` bumps a generation counter
+   that cuts off the current item and skips the queue (no `played` for
+   them). `stream_mic{enabled}` sends the mic for the whole call;
+   `listen{tone:false}` doesn't beep; log lines go to Home Assistant as
+   `log{message}` (buffered until the socket opens); the mic's peak level is
+   logged every 2 s while listening.
+2. Registration and login: relay from Home Assistant, Retry, re-register on
+   network return; log in on Home Assistant's own page (like iOS) instead of
+   the native login_flow form; https then http with the warning.
+3. Screens: Home / Calls / Settings tabs, Settings like iOS, debug log.
+4. In-call screen: transcript, listening/speaking, progress bar, mute, speaker.
+5. Call history (encrypted), saved audio and replay.
 
-The protocol is in the integration repo's `spec/asyncapi.yaml`; the iOS repo's
-`Callback/Calls/CallSession.swift` and `CallAudio.swift` are the reference
-implementation. Until this is done, calls still work on Android, but you
-can't interrupt Home Assistant, and replies start only once fully synthesized.
+Build and test (needs `ANDROID_HOME`, e.g. `~/Library/Android/sdk`):
+
+```bash
+./gradlew testDebugUnitTest assembleDebug lintDebug
+```
+
+The emulator can't ring without `google-services.json`; real calls need the
+user's Firebase file and phone.
+
+## Icons
+
+Use Material Design Icons (Pictogrammers, `@mdi/svg`), the same set as iOS
+and Home Assistant, not the Compose `material-icons` set. Convert the SVGs
+from the package into VectorDrawables in `res/drawable` (`mdi_<name>.xml`).

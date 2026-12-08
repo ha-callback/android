@@ -6,7 +6,6 @@ import android.os.Looper
 import android.util.Log
 import com.example.hacallback.auth.Http
 import com.example.hacallback.auth.HaClient
-import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,14 +52,25 @@ class CallSession(
     private var answered = false
     private var readySent = false
     private var finished = false
-    @Volatile private var listening = false
     @Volatile var muted = false
 
-    private var incoming: Incoming? = null
+    /** Log lines from before the socket opened, sent once it does. */
+    private val pendingLogs = ArrayDeque<String>()
 
-    private class Incoming(val id: Int, val rate: Int, val channels: Int) {
-        val data = ByteArrayOutputStream()
-    }
+    private val protocol = CallProtocol(
+        playback = audio,
+        send = ::send,
+        events = object : CallProtocol.Events {
+            override fun onTranscript(role: String, text: String) = listener.onTranscript(role, text)
+            override fun onRemoteEnd(hangup: Boolean, answeredElsewhere: Boolean) = when {
+                hangup -> end(if (answered) "remote" else "missed")
+                answeredElsewhere -> end("answered_elsewhere")
+                else -> end("missed")
+            }
+            override fun onPlayUrl(url: String, id: Int) = playUrl(url, id)
+        },
+        log = ::log,
+    )
 
     // region Lifecycle
 
@@ -85,7 +95,8 @@ class CallSession(
         if (answered) return
         answered = true
         audio.start { pcm ->
-            if (listening && !muted) socket?.send(pcm.toByteString())
+            protocol.heard(pcm)
+            if (protocol.shouldSendMicrophone(muted)) socket?.send(pcm.toByteString())
         }
         if (socket == null) connect() else sendReadyIfPossible()
     }
@@ -112,7 +123,6 @@ class CallSession(
 
     private fun teardown() {
         finished = true
-        listening = false
         audio.shutdown()
         socket?.close(1000, null)
         socket = null
@@ -142,7 +152,22 @@ class CallSession(
         socket?.send(message.toString())
     }
 
-    private fun played(id: Int) = send(JSONObject().put("type", "played").put("id", id))
+    /**
+     * A line of the call's debug log: to logcat, and to Home Assistant as
+     * `log{message}` so it shows in the integration's diagnostics. Any thread.
+     */
+    private fun log(message: String) {
+        Log.i(TAG, message)
+        main.post {
+            if (finished) return@post
+            if (socketOpen) {
+                send(JSONObject().put("type", "log").put("message", message.take(300)))
+            } else {
+                pendingLogs.addLast(message)
+                if (pendingLogs.size > 60) pendingLogs.removeFirst()
+            }
+        }
+    }
 
     // endregion
 
@@ -153,6 +178,10 @@ class CallSession(
             main.post {
                 if (webSocket !== socket || finished) return@post
                 socketOpen = true
+                while (pendingLogs.isNotEmpty()) {
+                    send(JSONObject().put("type", "log").put("message", pendingLogs.removeFirst().take(300)))
+                }
+                log("socket open")
                 if (!answered) send(JSONObject().put("type", "ringing"))
                 sendReadyIfPossible()
             }
@@ -160,13 +189,13 @@ class CallSession(
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             main.post {
-                if (webSocket === socket && !finished) handle(text)
+                if (webSocket === socket && !finished) protocol.handle(text)
             }
         }
 
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
             main.post {
-                if (webSocket === socket && !finished) incoming?.data?.write(bytes.toByteArray())
+                if (webSocket === socket && !finished) protocol.handle(bytes.toByteArray())
             }
         }
 
@@ -188,29 +217,6 @@ class CallSession(
         }
     }
 
-    private fun handle(text: String) {
-        val msg = runCatching { JSONObject(text) }.getOrNull() ?: return
-        val id = msg.optInt("id")
-        when (msg.optString("type")) {
-            "audio_start" -> incoming = Incoming(id, msg.optInt("rate", 16000), msg.optInt("channels", 1))
-            "audio_end" -> {
-                val item = incoming?.takeIf { it.id == id } ?: return played(id)
-                incoming = null
-                audio.playPcm(item.data.toByteArray(), item.rate, item.channels) { played(id) }
-            }
-            "tone" -> audio.playTone(Tone.named(msg.optString("name"))) { played(id) }
-            "play_url" -> playUrl(msg.optString("url"), id)
-            "listen" -> {
-                audio.playTone(Tone.LISTEN) {}
-                listening = true
-            }
-            "stop_listening" -> listening = false
-            "transcript" -> listener.onTranscript(msg.optString("role"), msg.optString("text"))
-            "hangup" -> end(if (answered) "remote" else "missed")
-            "cancel" -> end(if (msg.optString("reason") == "answered_elsewhere") "answered_elsewhere" else "missed")
-        }
-    }
-
     private fun playUrl(path: String, id: Int) {
         scope.launch {
             try {
@@ -224,10 +230,10 @@ class CallSession(
                         }
                     }
                 }
-                audio.playFile(file) { played(id) }
+                audio.playFile(file) { protocol.played(id) }
             } catch (e: Exception) {
-                Log.w(TAG, "Could not play $path", e)
-                played(id)
+                log("could not play $path: ${e.message}")
+                protocol.played(id)
             }
         }
     }
