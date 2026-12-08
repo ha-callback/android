@@ -93,11 +93,14 @@ project (`google-services.json`, not committed); see `README.md`.
 
 ```
 CallbackApp, MainActivity, CallActivity (lock-screen call UI)
-auth/   HaClient, LoginApi (OAuth + QR pairing), TokenStore, Http
+auth/   HaClient (register, relay), LoginApi (token exchange, QR pairing, server
+        check), ServerAddress (https-then-http candidates, find), OAuthRequest
+        (PKCE), Registration (status text, Retry), TokenStore, Http
 call/   CallManager (Telecom), CallService, CallSession (socket), CallProtocol
         (messages), CallAudio (streamed playback, mic), Tone, Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
-ui/     RootScreen, CallScreen, AppViewModel, Theme
+ui/     RootScreen (login, home), LoginModel (address prompt, http warning),
+        CallScreen, AppViewModel, Theme
 ```
 
 ## Status: catching up with iOS (2026-12-08)
@@ -114,9 +117,23 @@ The user asked for feature parity with the iOS app, in phases:
    `listen{tone:false}` doesn't beep; log lines go to Home Assistant as
    `log{message}` (buffered until the socket opens); the mic's peak level is
    logged every 2 s while listening.
-2. Registration and login: relay from Home Assistant, Retry, re-register on
-   network return; log in on Home Assistant's own page (like iOS) instead of
-   the native login_flow form; https then http with the warning.
+2. **Registration and login (done; tried on the emulator up to Home
+   Assistant's login page, not past it).** "Log in with Home Assistant" asks
+   for the address; with no scheme `ServerAddress.find` tries https then
+   http, moving on only on a network error (an HTTP answer such as 404 stops
+   it). `LoginApi.checkServer` hits `/api/callback/oauth/redirect`: 400 means
+   the integration is there, 404 that it isn't. http asks first ("Log in
+   without encryption?"). The login page opens in a Custom Tab; the pending
+   `OAuthRequest` is kept in prefs (`pending_login`) until
+   `hacallback://auth-callback` comes back to `MainActivity` →
+   `AppViewModel.completeLogin`. The relay is the one Home Assistant gives
+   (`relay_url` from `GET /api/callback/devices`), else
+   `BuildConfig.RELAY_URL`; https only, the `example.com` placeholder is
+   ignored. A relay that doesn't answer still adds the phone; the status
+   says so in red with Retry, and a default-network callback registers
+   again when a network comes back. Known gap in the integration: it only
+   sends `relay_url` when it has no APNs key of its own, so with one,
+   Android falls back to the built-in relay.
 3. Screens: Home / Calls / Settings tabs, Settings like iOS, debug log.
 4. In-call screen: transcript, listening/speaking, progress bar, mute, speaker.
 5. Call history (encrypted), saved audio and replay.
@@ -134,4 +151,6 @@ user's Firebase file and phone.
 
 Use Material Design Icons (Pictogrammers, `@mdi/svg`), the same set as iOS
 and Home Assistant, not the Compose `material-icons` set. Convert the SVGs
-from the package into VectorDrawables in `res/drawable` (`mdi_<name>.xml`).
+from the package into VectorDrawables in `res/drawable` (`mdi_<name>.xml`)
+with `scripts/mdi_drawables.py` (usage in the script), and use them with
+`painterResource(R.drawable.mdi_<name>)`.

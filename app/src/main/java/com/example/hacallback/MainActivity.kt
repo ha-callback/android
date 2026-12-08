@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.example.hacallback.auth.OAuthRequest
 import com.example.hacallback.ui.AppTheme
 import com.example.hacallback.ui.AppViewModel
 import com.example.hacallback.ui.RootScreen
@@ -31,9 +32,16 @@ class MainActivity : ComponentActivity() {
         model.register()
     }
 
-    /** Pairing QR code scanned with the camera app: hacallback://pair?... */
+    /**
+     * hacallback://auth-callback?... back from Home Assistant's login page, or a
+     * pairing QR code scanned with the camera app: hacallback://pair?...
+     */
     private fun handleLink(intent: Intent?) {
         val link = intent?.data?.toString() ?: return
-        if (link.startsWith("hacallback://")) model.pair(link)
+        when {
+            link.startsWith(OAuthRequest.CALLBACK) -> model.completeLogin(link)
+            link.startsWith("hacallback://pair") -> model.pair(link)
+        }
+        intent.data = null // Don't handle it again when the activity is recreated.
     }
 }

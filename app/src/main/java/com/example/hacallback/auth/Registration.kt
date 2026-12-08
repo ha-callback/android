@@ -1,0 +1,38 @@
+package com.example.hacallback.auth
+
+/** How registering this phone with Home Assistant went. */
+data class Registration(
+    /** This phone's assist satellite entity (what actions target), once added. */
+    val entityId: String? = null,
+    /** The push relay in use, if any. */
+    val relayHost: String? = null,
+    /** Why the relay couldn't be used; the phone was added without push. */
+    val relayError: String? = null,
+    /** Firebase is set up in this build and gave a push token. */
+    val hasPushToken: Boolean = false,
+)
+
+/** What Settings shows, and whether to offer Retry. */
+data class RegistrationStatus(val text: String, val failed: Boolean, val entityId: String? = null) {
+    companion object {
+        val NOT_REGISTERED = RegistrationStatus("Not registered", failed = false)
+
+        fun of(result: Registration): RegistrationStatus {
+            val text = when {
+                !result.hasPushToken -> "Registered, but push isn't set up (no Firebase config)"
+                result.relayError != null ->
+                    "Registered, but calls can't reach this phone yet: the push relay " +
+                        "(${result.relayHost ?: "unknown"}) didn't answer. ${result.relayError}"
+                result.relayHost == null -> "Registered, but no push relay is configured"
+                else -> "Ready to receive calls"
+            }
+            return RegistrationStatus(text, failed = result.relayError != null, entityId = result.entityId)
+        }
+
+        fun of(error: Exception): RegistrationStatus = when {
+            error is HttpException && error.status == 404 ->
+                RegistrationStatus("Install the Callback integration in Home Assistant", failed = true)
+            else -> RegistrationStatus("Registration failed: ${error.message ?: error}", failed = true)
+        }
+    }
+}

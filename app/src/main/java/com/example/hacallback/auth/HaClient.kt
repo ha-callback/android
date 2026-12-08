@@ -32,8 +32,12 @@ object HaClient {
         return runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull()
     }
 
-    /** Register (or refresh) this phone in Home Assistant. Returns a status line. */
-    suspend fun register(context: Context, fcmToken: String? = null): String {
+    /**
+     * Register (or refresh) this phone in Home Assistant. A relay that doesn't
+     * answer doesn't stop it: the phone is added without push (see
+     * [Registration.relayError]) and a later registration fixes it.
+     */
+    suspend fun register(context: Context, fcmToken: String? = null): Registration {
         val session = TokenStore.valid()
         val token = fcmToken ?: fcmToken(context)
         val body = JSONObject()
@@ -45,21 +49,36 @@ object HaClient {
             .put("model_id", Build.DEVICE)
             .put("os_version", "Android ${Build.VERSION.RELEASE}")
             .put("app_version", BuildConfig.VERSION_NAME)
-        val relay = if (token != null) Relay.registration(token) else null
-        if (relay != null) {
-            body.put("push_url", relay.first).put("relay_token", relay.second)
+        var result = Registration(hasPushToken = token != null)
+        if (token != null) {
+            val relayUrl = relayUrl(session)
+            if (relayUrl != null) {
+                result = result.copy(relayHost = ServerAddress.host(relayUrl))
+                try {
+                    val (pushUrl, relayToken) = Relay.registration(relayUrl, token)
+                    body.put("push_url", pushUrl).put("relay_token", relayToken)
+                } catch (e: Exception) {
+                    result = result.copy(relayError = e.message ?: e.toString())
+                }
+            }
         }
-        try {
-            Http.send("${session.baseUrl}/api/callback/devices", json = body, bearer = session.accessToken)
-        } catch (e: HttpException) {
-            if (e.status == 404) return "Install the Callback integration in Home Assistant"
-            throw e
-        }
-        return when {
-            token == null -> "Registered, but push isn't set up (no Firebase config)"
-            relay == null -> "Registered, but no push relay is configured"
-            else -> "Ready to receive calls"
-        }
+        val reply = Http.send("${session.baseUrl}/api/callback/devices", json = body, bearer = session.accessToken)
+        return result.copy(entityId = (reply as? JSONObject)?.optString("entity_id")?.ifEmpty { null })
+    }
+
+    /**
+     * The push relay to register with: the one Home Assistant asks for, or
+     * this build's default. Android always needs one (Home Assistant can't
+     * send to FCM itself). Only https.
+     */
+    private suspend fun relayUrl(session: HaSession): String? {
+        val reply = runCatching {
+            Http.send("${session.baseUrl}/api/callback/devices", method = "GET", bearer = session.accessToken)
+        }.getOrNull() as? JSONObject
+        val fromHomeAssistant = reply?.optString("relay_url")?.ifEmpty { null }
+        val url = (fromHomeAssistant ?: BuildConfig.RELAY_URL.ifEmpty { null })?.trimEnd('/') ?: return null
+        if (!url.startsWith("https://") || url.contains("example.com")) return null
+        return url
     }
 
     suspend fun unregister() {
@@ -92,8 +111,7 @@ object HaClient {
     /** The push relay that holds the FCM credentials (relay repo). */
     private object Relay {
         /** (push_url, relay_token), cached per FCM token. */
-        suspend fun registration(fcmToken: String): Pair<String, String>? {
-            val relayUrl = BuildConfig.RELAY_URL.trimEnd('/').ifEmpty { return null }
+        suspend fun registration(relayUrl: String, fcmToken: String): Pair<String, String> {
             val cacheKey = "relay:$relayUrl|$fcmToken"
             prefs.getString(cacheKey, null)?.let {
                 val obj = JSONObject(it)

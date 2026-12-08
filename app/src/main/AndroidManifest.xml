@@ -30,12 +30,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Pairing QR code: hacallback://pair?url=...&code=... -->
+            <!-- Pairing QR code: hacallback://pair?url=...&code=...
+                 Back from Home Assistant's login page: hacallback://auth-callback?code=...&state=... -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="hacallback" android:host="pair" />
+                <data android:scheme="hacallback" />
+                <data android:host="pair" />
+                <data android:host="auth-callback" />
             </intent-filter>
         </activity>
 

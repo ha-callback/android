@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
@@ -28,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.hacallback.R
 import com.example.hacallback.call.CallUiState
 
 @Composable
@@ -65,8 +61,8 @@ fun CallScreen(
             }
             if (state.phase == CallUiState.Phase.RINGING) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    RoundButton(Icons.Default.CallEnd, "Decline", Color(0xFFE53935), onDecline)
-                    RoundButton(Icons.Default.Call, "Answer", Color(0xFF43A047), onAnswer)
+                    RoundButton(painterResource(R.drawable.mdi_phone_hangup), "Decline", Color(0xFFE53935), onDecline)
+                    RoundButton(painterResource(R.drawable.mdi_phone), "Answer", Color(0xFF43A047), onAnswer)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -75,15 +71,15 @@ fun CallScreen(
                         onCheckedChange = onMute,
                         modifier = Modifier.size(64.dp),
                     ) {
-                        Icon(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic, "Mute")
+                        Icon(painterResource(if (state.muted) R.drawable.mdi_microphone_off else R.drawable.mdi_microphone), "Mute")
                     }
-                    RoundButton(Icons.Default.CallEnd, "Hang up", Color(0xFFE53935), onHangUp)
+                    RoundButton(painterResource(R.drawable.mdi_phone_hangup), "Hang up", Color(0xFFE53935), onHangUp)
                     FilledIconToggleButton(
                         checked = state.speaker,
                         onCheckedChange = { onSpeaker() },
                         modifier = Modifier.size(64.dp),
                     ) {
-                        Icon(Icons.Default.VolumeUp, "Speaker")
+                        Icon(painterResource(R.drawable.mdi_volume_high), "Speaker")
                     }
                 }
             }
@@ -93,7 +89,7 @@ fun CallScreen(
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
+private fun RoundButton(icon: Painter, label: String, color: Color, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconButton(
             onClick = onClick,
