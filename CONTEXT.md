@@ -82,7 +82,13 @@ id is the placeholder `com.example.hacallback`.
 ./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
 
-CI (`.github/workflows/build.yml`) runs that on JDK 21. Push needs a Firebase
+CI (`.github/workflows/build.yml`) runs that on JDK 21.
+
+Gradle is 9.5.1 so it runs on Java 25 (Android Studio's bundled JBR is 25;
+Gradle 8.14 stops at 24). Don't go past 9.5 while the Android Gradle plugin
+is 8.x: Gradle 9.6 removed an internal API it uses. Moving to AGP 9 lifts
+that, and clears the "multi-string notation" deprecation warnings (from
+AGP, not our scripts) before Gradle 10. Push needs a Firebase
 project (`google-services.json`, not committed); see `README.md`.
 
 ```
