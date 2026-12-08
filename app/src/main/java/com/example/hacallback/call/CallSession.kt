@@ -43,6 +43,7 @@ class CallSession(
         fun onLineAudio(index: Int, audio: RecordedAudio)
         fun onActivity(activity: AssistantActivity)
         fun onSpeech(progress: SpeechProgress?)
+        fun onCallInfo(info: CallInfo)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -75,8 +76,10 @@ class CallSession(
             override fun onLineAudio(index: Int, audio: RecordedAudio) = listener.onLineAudio(index, audio)
             override fun onActivity(activity: AssistantActivity) = listener.onActivity(activity)
             override fun onSpeech(progress: SpeechProgress?) = listener.onSpeech(progress)
+            override fun onCallInfo(info: CallInfo) = listener.onCallInfo(info)
         },
         log = ::log,
+        said = DebugLog.fullLogging::said,
     )
 
     // region Lifecycle

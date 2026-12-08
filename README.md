@@ -22,6 +22,8 @@ Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
   encrypted with an Android Keystore key.
 - Connects to Home Assistant while ringing, so the ringing stops ("answered
   elsewhere") when another device answers first.
+- **Debug log**: what's said on calls isn't logged, only how long each line
+  was, unless you turn on **Full logging** in Settings > Debug for 30 minutes.
 - **Calls tab**: the last 100 calls with what was said (calls where you
   said nothing aren't kept), stored on the phone
   encrypted with AES-256-GCM (key in the Android Keystore). With **Save call

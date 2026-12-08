@@ -111,7 +111,9 @@ auth/   HaClient (register, relay), LoginApi (token exchange, QR pairing, server
         check), ServerAddress (https-then-http candidates, find), OAuthRequest
         (PKCE), Registration (status text, Retry), TokenStore, Http
 debug/  DebugLog (rolling log: logcat + files/callback-debug.log; shared from
-        Settings > Debug through a FileProvider), DebugLogBuffer (testable core)
+        Settings > Debug through a FileProvider), DebugLogBuffer (testable core),
+        FullLogging (transcripts are logged as their length unless "Full
+        logging for 30 minutes" is on in Debug; end time in prefs "debug")
 call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
         setting), CallHistory (Calls tab: last 100 calls where the user said
         something, as on iOS; saved through
@@ -186,9 +188,10 @@ The user asked for feature parity with the iOS app, in phases:
    through `DebugLog`.
 4. **In-call screen (done, 2026-12-09).** Matches iOS InCallView: timer,
    listening/speaking, transcript with your lines on the right, read-out
-   progress bar, mute, speaker, hang up. Still missing next to iOS: the call
-   details card (call_info is ignored), QR login, crash reporting, the
-   microphone row in Settings.
+   progress bar, mute, speaker, hang up. The call detail screen has iOS's
+   audio card and call details card (`call_info`, saved encrypted with the
+   call as `CallRecord.info`). Still missing next to iOS: QR login, crash
+   reporting, the microphone row in Settings.
 5. **Call history (done, 2026-12-08; on the emulator with a demo call, not
    yet with a real call).** Encrypted history and line audio as on iOS (see
    `call/` above). Settings: "Show calls in call log" (Android 11+, default

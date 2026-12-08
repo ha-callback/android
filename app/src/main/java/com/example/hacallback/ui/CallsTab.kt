@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
+import com.example.hacallback.call.CallInfo
 import com.example.hacallback.call.CallManager
 import com.example.hacallback.call.CallRecord
 import java.text.DateFormat
@@ -243,16 +244,11 @@ fun CallDetailScreen(id: String, back: () -> Unit, modifier: Modifier = Modifier
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                if (call.linesWithAudio > 0) {
-                    Text(
-                        CallFormat.savedAudio(call.linesWithAudio, call.audioBytes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
             }
+            item {
+                AudioCard(call, history.totalAudioBytes, live = current?.id == call.id)
+            }
+            call.info?.let { info -> item { InfoCard(info) } }
             if (call.lines.isEmpty()) {
                 item {
                     Text(
@@ -276,6 +272,63 @@ fun CallDetailScreen(id: String, back: () -> Unit, modifier: Modifier = Modifier
                 )
             }
         }
+    }
+}
+
+/** A grey card under the call's date, as on iOS. */
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) { content() }
+}
+
+/** How much audio this call kept, and all calls together. */
+@Composable
+private fun AudioCard(call: CallRecord, totalBytes: Int, live: Boolean) = Card {
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(
+            painterResource(if (call.linesWithAudio > 0) R.drawable.mdi_waveform else R.drawable.mdi_volume_off),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp).padding(top = 1.dp),
+        )
+        Text(
+            CallFormat.savedAudio(call.linesWithAudio, call.audioBytes, totalBytes, live),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** How the call started and which assistant answered. */
+@Composable
+private fun InfoCard(info: CallInfo) = Card {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        InfoRow("Started by", "${info.triggerDescription} (${info.trigger})")
+        info.assistant?.let { a ->
+            InfoRow("Assistant", a.name)
+            a.conversationAgent?.let { InfoRow("Conversation agent", it) }
+            a.speechToText?.let { InfoRow("Speech to text", it) }
+            a.textToSpeech?.let { InfoRow("Text to speech", it) }
+            a.language?.let { InfoRow("Language", it) }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

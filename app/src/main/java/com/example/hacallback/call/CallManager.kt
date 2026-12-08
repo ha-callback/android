@@ -317,6 +317,8 @@ object CallManager {
             _state.update { it?.copy(activity = activity) }
         }
 
+        override fun onCallInfo(info: CallInfo) = history.setInfo(call.callId, info)
+
         override fun onSpeech(progress: SpeechProgress?) {
             _state.update { it?.copy(speech = progress) }
         }

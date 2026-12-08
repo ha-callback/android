@@ -39,12 +39,23 @@ import com.example.hacallback.R
 import com.example.hacallback.auth.ServerAddress
 import com.example.hacallback.debug.DebugLog
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 
 /** Troubleshooting tools, opened from the bug button in Settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebugScreen(model: AppViewModel, push: (Route) -> Unit, back: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    var fullUntil by remember { mutableStateOf(DebugLog.fullLogging.until) }
+    // Turn the switch off when the 30 minutes are up.
+    LaunchedEffect(fullUntil) {
+        val until = fullUntil ?: return@LaunchedEffect
+        delay(until - System.currentTimeMillis() + 500)
+        fullUntil = DebugLog.fullLogging.until
+    }
     Scaffold(
         modifier,
         topBar = { TopAppBar(title = { Text("Debug") }, navigationIcon = { BackButton(back) }) },
@@ -60,6 +71,27 @@ fun DebugScreen(model: AppViewModel, push: (Route) -> Unit, back: () -> Unit, mo
                     LinkRow(R.drawable.mdi_file_search_outline, "View debug log") { push(Route.DebugLog) }
                     HorizontalDivider()
                     LinkRow(R.drawable.mdi_export_variant, "Share debug log") { shareLog(context, model) }
+                }
+            }
+            Section(
+                "Full logging",
+                footer = "Normally the log only says how long each line on a call was. Turn this on to log exactly " +
+                    "what was transcribed, word for word, so anyone you share the log with can read it. " +
+                    "It turns itself off after 30 minutes.",
+            ) {
+                SwitchRow(
+                    "Full logging for 30 minutes",
+                    checked = fullUntil != null,
+                    note = fullUntil?.let { "Until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))}" },
+                ) { on ->
+                    if (on) {
+                        DebugLog.fullLogging.turnOn()
+                        DebugLog.log("debug", "full logging on for 30 minutes")
+                    } else {
+                        DebugLog.fullLogging.turnOff()
+                        DebugLog.log("debug", "full logging off")
+                    }
+                    fullUntil = DebugLog.fullLogging.until
                 }
             }
         }

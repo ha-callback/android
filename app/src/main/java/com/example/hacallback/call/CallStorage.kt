@@ -146,6 +146,7 @@ class FileCallAudioStore(
 internal fun CallRecord.toJson(): JSONObject = JSONObject()
     .put("id", id).put("caller", caller).put("startedAt", startedAt)
     .apply { endedAt?.let { put("endedAt", it) } }
+    .apply { info?.let { put("info", it.toJson()) } }
     .put(
         "lines",
         JSONArray().apply {
@@ -165,6 +166,7 @@ internal fun CallRecord.Companion.fromJson(json: JSONObject): CallRecord {
         caller = json.getString("caller"),
         startedAt = json.getLong("startedAt"),
         endedAt = if (json.has("endedAt")) json.getLong("endedAt") else null,
+        info = json.optJSONObject("info")?.let(CallInfo::fromJson),
         lines = (0 until lines.length()).map { i ->
             val line = lines.getJSONObject(i)
             CallRecord.Line(
@@ -175,6 +177,38 @@ internal fun CallRecord.Companion.fromJson(json: JSONObject): CallRecord {
             )
         },
     )
+}
+
+/** The same keys as Home Assistant's `call_info` message, so one parser reads both. */
+internal fun CallInfo.toJson(): JSONObject = JSONObject().put("trigger", trigger).apply {
+    assistant?.let { a ->
+        put(
+            "assistant",
+            JSONObject().put("name", a.name)
+                .putOpt("language", a.language)
+                .putOpt("conversation_agent", a.conversationAgent)
+                .putOpt("speech_to_text", a.speechToText)
+                .putOpt("text_to_speech", a.textToSpeech),
+        )
+    }
+}
+
+/** From a `call_info` message or saved history; null without a trigger. */
+fun CallInfo.Companion.fromJson(json: JSONObject): CallInfo? {
+    val trigger = json.optString("trigger").takeIf { it.isNotEmpty() } ?: return null
+    fun JSONObject.text(key: String) = optString(key).takeIf { has(key) && !isNull(key) && it.isNotEmpty() }
+    val assistant = json.optJSONObject("assistant")?.let { a ->
+        a.text("name")?.let { name ->
+            CallInfo.Assistant(
+                name = name,
+                language = a.text("language"),
+                conversationAgent = a.text("conversation_agent"),
+                speechToText = a.text("speech_to_text"),
+                textToSpeech = a.text("text_to_speech"),
+            )
+        }
+    }
+    return CallInfo(trigger, assistant)
 }
 
 internal fun CallRecord.Companion.listToJson(records: List<CallRecord>): String =

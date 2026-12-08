@@ -38,8 +38,23 @@ class CallFormatTest {
     fun largeSizesAreInMegabytes() = assertEquals("4.2 MB", CallFormat.size(4_200_000))
 
     @Test
-    fun savedAudioSaysHowManyLines() = assertEquals("Audio saved for 3 lines · 42 KB", CallFormat.savedAudio(3, 42_000))
+    fun savedAudioSaysHowManyLinesAndTheTotal() = assertEquals(
+        "Audio saved for 3 lines: 42 KB. All calls: 4.2 MB. Tap a line to play it.",
+        CallFormat.savedAudio(3, 42_000, 4_200_000, live = false),
+    )
 
     @Test
-    fun savedAudioForOneLine() = assertEquals("Audio saved for 1 line · 800 bytes", CallFormat.savedAudio(1, 800))
+    fun savedAudioForOneLine() = assertEquals(
+        "Audio saved for 1 line: 800 bytes. All calls: 800 bytes. Tap a line to play it.",
+        CallFormat.savedAudio(1, 800, 800, live = false),
+    )
+
+    @Test
+    fun noAudioSaved() = assertEquals("No audio saved for this call.", CallFormat.savedAudio(0, 0, 5_000, live = false))
+
+    @Test
+    fun callInProgressSaysWhenAudioIsSaved() = assertEquals(
+        "Audio is saved when the call ends, if \"Save call audio\" is on.",
+        CallFormat.savedAudio(0, 0, 5_000, live = true),
+    )
 }

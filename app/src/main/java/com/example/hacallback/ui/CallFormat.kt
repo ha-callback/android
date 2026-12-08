@@ -21,9 +21,13 @@ object CallFormat {
         return "%d:%02d".format(seconds / 60, seconds % 60)
     }
 
-    /** e.g. "Audio saved for 3 lines · 120 KB". */
-    fun savedAudio(lines: Int, bytes: Int): String =
-        "Audio saved for $lines ${if (lines == 1) "line" else "lines"} · ${size(bytes)}"
+    /** The audio card on a call, as on iOS: this call's saved audio and all calls'. */
+    fun savedAudio(lines: Int, bytes: Int, totalBytes: Int, live: Boolean): String = when {
+        live -> "Audio is saved when the call ends, if \"Save call audio\" is on."
+        lines == 0 -> "No audio saved for this call."
+        else -> "Audio saved for ${if (lines == 1) "1 line" else "$lines lines"}: ${size(bytes)}. " +
+            "All calls: ${size(totalBytes)}. Tap a line to play it."
+    }
 
     /** e.g. "800 bytes", "120 KB", "4.2 MB". */
     fun size(bytes: Int): String = when {

@@ -60,7 +60,16 @@ object DebugLog {
     private val writer = Executors.newSingleThreadExecutor()
     private var file: File? = null
 
+    /** Off until [init]. */
+    var fullLogging = FullLogging(load = { 0 }, save = {})
+        private set
+
     fun init(context: Context) {
+        val prefs = context.getSharedPreferences("debug", Context.MODE_PRIVATE)
+        fullLogging = FullLogging(
+            load = { prefs.getLong("full_logging_until", 0) },
+            save = { prefs.edit().putLong("full_logging_until", it).apply() },
+        )
         val f = File(context.filesDir, "callback-debug.log")
         file = f
         writer.execute { if (f.exists()) buffer.load(f.readLines()) }

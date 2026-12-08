@@ -13,6 +13,8 @@ data class CallRecord(
     val startedAt: Long,
     val endedAt: Long? = null,
     val lines: List<Line> = emptyList(),
+    /** How the call started and which assistant answered, if Home Assistant said. */
+    val info: CallInfo? = null,
 ) {
     /** A line of the call. [audioBytes]: saved audio (sealed AAC), or null if none. */
     data class Line(
@@ -30,6 +32,34 @@ data class CallRecord(
 
     /** Whether the user said anything; calls where they didn't aren't kept. */
     val userSpoke: Boolean get() = lines.any { it.role == "user" && it.text.isNotBlank() }
+
+    companion object
+}
+
+/** Sent by Home Assistant when a call connects (`call_info`), as on iOS. */
+data class CallInfo(
+    /** The action that placed the call, e.g. "callback.ask_question", "test_call" or "app" (this phone called). */
+    val trigger: String,
+    val assistant: Assistant? = null,
+) {
+    data class Assistant(
+        val name: String,
+        val language: String? = null,
+        val conversationAgent: String? = null,
+        val speechToText: String? = null,
+        val textToSpeech: String? = null,
+    )
+
+    /** The trigger in plain words. */
+    val triggerDescription: String
+        get() = when (trigger) {
+            "app" -> "You called"
+            "test_call" -> "Test call"
+            "callback.announce", "assist_satellite.announce" -> "Announcement"
+            "callback.ask_question", "assist_satellite.ask_question" -> "Question"
+            "callback.start_conversation", "assist_satellite.start_conversation" -> "Conversation"
+            else -> "Other"
+        }
 
     companion object
 }
@@ -71,6 +101,11 @@ class CallHistory(
 
     fun addLine(id: String, role: String, text: String) {
         _current.update { if (it?.id == id) it.copy(lines = it.lines + CallRecord.Line(role, text)) else it }
+    }
+
+    /** How call [id] started and which assistant answered. */
+    fun setInfo(id: String, info: CallInfo) {
+        _current.update { if (it?.id == id) it.copy(info = info) else it }
     }
 
     /** Audio for line [index] of call [id], from the call session. */

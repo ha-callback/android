@@ -51,6 +51,7 @@ class FakeCall(private val onLineAudio: (Int, RecordedAudio) -> Unit = { _, _ ->
     val logs = mutableListOf<String>()
     val activities = mutableListOf<AssistantActivity>()
     val speeches = mutableListOf<SpeechProgress?>()
+    val infos = mutableListOf<CallInfo>()
     /** The protocol's clock, in milliseconds; tests move it on. */
     var now = 0L
 
@@ -78,6 +79,10 @@ class FakeCall(private val onLineAudio: (Int, RecordedAudio) -> Unit = { _, _ ->
 
             override fun onSpeech(progress: SpeechProgress?) {
                 speeches += progress
+            }
+
+            override fun onCallInfo(info: CallInfo) {
+                infos += info
             }
         },
         log = { logs += it },

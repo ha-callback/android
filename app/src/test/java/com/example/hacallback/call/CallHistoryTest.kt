@@ -38,6 +38,31 @@ class CallHistoryTest {
     }
 
     @Test
+    fun howTheCallStartedGoesToTheCurrentCall() {
+        val h = Harness()
+        h.history.start("a", "Home Assistant")
+        h.history.setInfo("a", CallInfo("test_call"))
+        assertEquals(CallInfo("test_call"), h.history.current.value?.info)
+    }
+
+    @Test
+    fun howTheCallStartedIsKeptWhenItEnds() {
+        val h = Harness()
+        h.talk("a")
+        h.history.setInfo("a", CallInfo("test_call"))
+        h.history.end("a")
+        assertEquals(CallInfo("test_call"), h.history.records.value.single().info)
+    }
+
+    @Test
+    fun howAnotherCallStartedIsIgnored() {
+        val h = Harness()
+        h.history.start("a", "Home Assistant")
+        h.history.setInfo("b", CallInfo("test_call"))
+        assertNull(h.history.current.value?.info)
+    }
+
+    @Test
     fun linesForAnotherCallAreIgnored() {
         val h = Harness()
         h.history.start("a", "Home Assistant")

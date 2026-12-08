@@ -55,6 +55,8 @@ class CallProtocol(
     private val events: Events,
     private val log: (String) -> Unit,
     private val clock: () -> Long = { android.os.SystemClock.uptimeMillis() },
+    /** What was said, for the log: only its length unless full logging is on. */
+    private val said: (String) -> String = { "${it.length} characters" },
 ) {
     interface Events {
         fun onTranscript(role: String, text: String)
@@ -68,6 +70,8 @@ class CallProtocol(
         fun onActivity(activity: AssistantActivity) {}
         /** The line being read out and how far through it; null when nothing is. */
         fun onSpeech(progress: SpeechProgress?) {}
+        /** How the call started and which assistant answers. */
+        fun onCallInfo(info: CallInfo) {}
     }
 
     /** A clip being received or played, for read-out progress. */
@@ -190,7 +194,7 @@ class CallProtocol(
             "transcript" -> {
                 val role = msg.optString("role")
                 val line = msg.optString("text")
-                log("transcript $role: $line")
+                log("transcript $role: ${said(line)}")
                 events.onTranscript(role, line)
                 lineArrived(role)
             }
@@ -203,6 +207,11 @@ class CallProtocol(
                 val reason = msg.optString("reason")
                 log("Home Assistant cancelled the call: $reason")
                 events.onRemoteEnd(hangup = false, answeredElsewhere = reason == "answered_elsewhere")
+            }
+            "call_info" -> {
+                val info = CallInfo.fromJson(msg) ?: return log("call info without a trigger")
+                log("call info: ${info.trigger}, assistant ${info.assistant?.name ?: "unknown"}")
+                events.onCallInfo(info)
             }
             else -> log("unknown message: $type")
         }

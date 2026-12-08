@@ -71,6 +71,25 @@ class FileCallHistoryStoreTest {
     }
 
     @Test
+    fun keepsHowTheCallStarted() {
+        val file = File(tempDir(), "history.sealed")
+        val sealer = newSealer()
+        val info = CallInfo(
+            "callback.ask_question",
+            CallInfo.Assistant("Home", language = "en", conversationAgent = "Claude", speechToText = "Whisper", textToSpeech = "Piper"),
+        )
+        FileCallHistoryStore(file, sealer).save(listOf(record.copy(info = info)))
+        assertEquals(info, FileCallHistoryStore(file, sealer).load().single().info)
+    }
+
+    @Test
+    fun howTheCallStartedIsEncrypted() {
+        val file = File(tempDir(), "history.sealed")
+        FileCallHistoryStore(file, newSealer()).save(listOf(record.copy(info = CallInfo("callback.ask_question"))))
+        assertFalse(file.readBytes().contains("ask_question"))
+    }
+
+    @Test
     fun fileIsEncrypted() {
         val file = File(tempDir(), "history.sealed")
         FileCallHistoryStore(file, newSealer()).save(listOf(record))

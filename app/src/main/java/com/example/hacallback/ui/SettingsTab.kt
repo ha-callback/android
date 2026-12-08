@@ -233,7 +233,7 @@ fun Section(header: String?, footer: String? = null, content: @Composable () -> 
 
 /** A label on the left, a switch on the right. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
