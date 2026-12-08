@@ -24,7 +24,8 @@ Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
   encrypted with AES-256-GCM (key in the Android Keystore). With **Save call
   audio** on (the default), each line's audio is kept too, as AAC encrypted
   with the same key. Tap a line to hear it again. Recordings are deleted with
-  their call.
+  their call. Swipe a call to the left to delete it, or use **Clear** to
+  delete them all.
 - **Call log**: with **Show calls in call log** on (the default, Android 11+),
   calls with Home Assistant also appear in the Phone app. Samsung's Phone
   app only lists other apps' calls from One UI 9 (Android 17), so on older

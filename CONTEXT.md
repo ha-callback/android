@@ -130,7 +130,7 @@ call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
         Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
 ui/     RootScreen (login, permissions), LoginModel (address prompt, http
-        warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab
+        warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab (swipe left to delete a call)
         (list, call detail), SettingsTab, DebugScreen, CallFormat, CallScreen,
         AppViewModel, Theme
 ```

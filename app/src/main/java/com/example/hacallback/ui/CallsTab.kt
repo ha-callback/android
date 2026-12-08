@@ -26,6 +26,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -88,7 +91,9 @@ fun CallsTab(push: (Route) -> Unit, modifier: Modifier = Modifier) {
                 if (records.isNotEmpty()) {
                     item { SectionHeader("Earlier") }
                     items(records, key = { it.id }) { call ->
-                        CallRow(call, live = false) { push(Route.Call(call.id)) }
+                        SwipeToDelete(onDelete = { history.delete(call.id) }) {
+                            CallRow(call, live = false) { push(Route.Call(call.id)) }
+                        }
                         HorizontalDivider()
                     }
                 }
@@ -142,6 +147,32 @@ fun Empty(icon: Int, title: String, text: String, modifier: Modifier = Modifier)
         Spacer(Modifier.size(8.dp))
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Swipe a row to the left to delete it; a red strip with a bin shows behind it. */
+@Composable
+private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        state,
+        enableDismissFromStartToEnd = false,
+        onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete() },
+        backgroundContent = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.error)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    painterResource(R.drawable.mdi_delete_outline),
+                    contentDescription = "Delete",
+                    tint = MaterialTheme.colorScheme.onError,
+                )
+            }
+        },
+    ) { content() }
 }
 
 /** A call in the list: who, when, how long, and the first thing said. */
