@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,7 +45,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
 import com.example.hacallback.call.CallManager
 import com.example.hacallback.call.CallRecord
-import com.example.hacallback.call.CallUiState
 import java.text.DateFormat
 import java.util.Date
 
@@ -181,6 +182,8 @@ fun CallDetailScreen(id: String, back: () -> Unit, modifier: Modifier = Modifier
     val current by history.current.collectAsStateWithLifecycle()
     val records by history.records.collectAsStateWithLifecycle()
     val call = remember(current, records, id) { history.record(id) }
+    val playing by CallManager.clips.playing.collectAsStateWithLifecycle()
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { CallManager.clips.stop() } }
 
     Scaffold(
         modifier,
@@ -209,6 +212,15 @@ fun CallDetailScreen(id: String, back: () -> Unit, modifier: Modifier = Modifier
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
+                if (call.linesWithAudio > 0) {
+                    Text(
+                        CallFormat.savedAudio(call.linesWithAudio, call.audioBytes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
             if (call.lines.isEmpty()) {
                 item {
@@ -220,28 +232,67 @@ fun CallDetailScreen(id: String, back: () -> Unit, modifier: Modifier = Modifier
                     )
                 }
             }
-            items(call.lines) { Bubble(it) }
+            items(call.lines, key = { it.id }) { line ->
+                val progress = playing?.takeIf { it.lineId == line.id }?.progress
+                Bubble(
+                    line,
+                    progress = progress,
+                    onPlay = if (line.audioBytes != null) {
+                        { CallManager.clips.toggle(line, history::audio) }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
     }
 }
 
-/** The person on the phone on the right in blue; Home Assistant on the left. */
+/**
+ * The person on the phone on the right in blue; Home Assistant on the left.
+ * A line with saved audio plays when tapped ([onPlay]); while it plays,
+ * a bar under the bubble shows how far through it is ([progress]).
+ */
 @Composable
-fun Bubble(line: CallUiState.Line) {
+fun Bubble(line: CallRecord.Line, progress: Float? = null, onPlay: (() -> Unit)? = null) {
     val fromCaller = line.role == "user"
+    val colour = if (fromCaller) Color(0xFF1E88E5) else MaterialTheme.colorScheme.surfaceVariant
     Box(Modifier.fillMaxWidth(), contentAlignment = if (fromCaller) Alignment.CenterEnd else Alignment.CenterStart) {
-        Text(
-            line.text,
-            color = if (fromCaller) Color.White else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
+        Column(
+            Modifier
                 .padding(start = if (fromCaller) 48.dp else 0.dp, end = if (fromCaller) 0.dp else 48.dp)
                 .widthIn(max = 480.dp)
-                .background(
-                    if (fromCaller) Color(0xFF1E88E5) else MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(18.dp),
+                .width(androidx.compose.foundation.layout.IntrinsicSize.Max),
+            horizontalAlignment = if (fromCaller) Alignment.End else Alignment.Start,
+        ) {
+            Row(
+                Modifier
+                    .background(colour, RoundedCornerShape(18.dp))
+                    .then(if (onPlay != null) Modifier.clickable(onClick = onPlay) else Modifier)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val textColour = if (fromCaller) Color.White else MaterialTheme.colorScheme.onSurface
+                if (onPlay != null) {
+                    Icon(
+                        painterResource(if (progress != null) R.drawable.mdi_stop else R.drawable.mdi_play),
+                        contentDescription = if (progress != null) "Stop" else "Play",
+                        tint = textColour,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                }
+                Text(line.text, color = textColour)
+            }
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = if (fromCaller) Color(0xFF1E88E5) else MaterialTheme.colorScheme.primary,
+                    drawStopIndicator = {},
                 )
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        )
+            }
+        }
     }
 }
 

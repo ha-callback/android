@@ -8,12 +8,15 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.telecom.DisconnectCause
+import android.telecom.PhoneAccount
+import android.telecom.TelecomManager
 import androidx.core.content.ContextCompat
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import com.example.hacallback.CallActivity
+import com.example.hacallback.auth.TokenStore
 import com.example.hacallback.auth.HaClient
 import com.example.hacallback.debug.DebugLog
 import kotlinx.coroutines.CancellationException
@@ -52,7 +55,13 @@ object CallManager {
 
     private val _state = MutableStateFlow<CallUiState?>(null)
     val state: StateFlow<CallUiState?> = _state
-    val history = CallHistory()
+    lateinit var settings: PrefsCallSettings
+        private set
+    lateinit var history: CallHistory
+        private set
+    /** Replays saved audio in the Calls tab. */
+    lateinit var clips: ClipPlayer
+        private set
     /** Why "Call home" failed, for an alert. */
     val callError = MutableStateFlow<String?>(null)
 
@@ -70,9 +79,44 @@ object CallManager {
 
     fun init(context: Context) {
         app = context.applicationContext
+        settings = PrefsCallSettings(TokenStore.prefs)
+        val sealer = AesGcmSealer { AesGcmSealer.keystoreKey() }
+        history = CallHistory(
+            store = FileCallHistoryStore(java.io.File(app.filesDir, "call-history.sealed"), sealer),
+            audio = FileCallAudioStore(java.io.File(app.filesDir, "call-audio"), sealer) { AacEncoder.m4a(it, app.cacheDir) },
+            settings = settings,
+        )
+        clips = ClipPlayer()
         callsManager = runCatching {
             CallsManager(app).apply { registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE) }
         }.onFailure { DebugLog.log("telecom", "unavailable; using notifications only", it) }.getOrNull()
+        applyCallLogSetting()
+    }
+
+    /** Whether this phone's Phone app lists our calls (see [CallLogSupport]). */
+    val callLogSupported: Boolean get() = CallLogSupport.supported() && callsManager != null
+
+    fun setShowsCallsInCallLog(shows: Boolean) {
+        settings.showsCallsInCallLog = shows
+        applyCallLogSetting()
+    }
+
+    /**
+     * core-telecom registers our phone account without asking Telecom to log
+     * its calls, so register it again with [PhoneAccount.EXTRA_LOG_SELF_MANAGED_CALLS]
+     * set to the setting. Calls already in the call log stay there.
+     */
+    private fun applyCallLogSetting() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || callsManager == null) return
+        val shows = settings.showsCallsInCallLog
+        runCatching {
+            val account = TelecomAccount.registered(callsManager!!) ?: error("no phone account")
+            val extras = android.os.Bundle(account.extras ?: android.os.Bundle())
+            extras.putBoolean(PhoneAccount.EXTRA_LOG_SELF_MANAGED_CALLS, shows)
+            app.getSystemService(TelecomManager::class.java)
+                .registerPhoneAccount(PhoneAccount.Builder(account).setExtras(extras).build())
+            DebugLog.log("telecom", "calls in the call log: $shows")
+        }.onFailure { DebugLog.log("telecom", "could not change the call log setting", it) }
     }
 
     // region Incoming
@@ -86,6 +130,7 @@ object CallManager {
         current = call
         call.session = CallSession(app, callId, sessionListener(call))
         history.start(callId, caller)
+        clips.stop()
         _state.value = CallUiState(caller, CallUiState.Phase.RINGING)
 
         // Connect while ringing so Home Assistant can stop the ringing if
@@ -104,7 +149,7 @@ object CallManager {
         val manager = callsManager ?: return
         val attributes = CallAttributesCompat(
             call.caller,
-            Uri.fromParts("hacallback", call.callId, null),
+            Uri.fromParts("hacallback", call.caller, null), // shown in the call log
             if (outgoing) CallAttributesCompat.DIRECTION_OUTGOING else CallAttributesCompat.DIRECTION_INCOMING,
             CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
         )
@@ -152,6 +197,7 @@ object CallManager {
         current = call
         call.session = CallSession(app, callId, sessionListener(call))
         history.start(callId, call.caller)
+        clips.stop()
         _state.value = CallUiState(call.caller, CallUiState.Phase.CONNECTING)
         call.answered = true
         CallService.start(app, call.caller)
@@ -259,6 +305,8 @@ object CallManager {
             _state.update { it?.copy(transcript = it.transcript + CallUiState.Line(role, text)) }
             history.addLine(call.callId, role, text)
         }
+
+        override fun onLineAudio(index: Int, audio: RecordedAudio) = history.addAudio(call.callId, index, audio)
 
         override fun onConnected() {
             _state.update { it?.copy(phase = CallUiState.Phase.ACTIVE) }

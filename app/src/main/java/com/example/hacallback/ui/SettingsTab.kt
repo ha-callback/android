@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
 import com.example.hacallback.auth.ServerAddress
+import com.example.hacallback.call.CallManager
 
 private val Orange = Color(0xFFFB8C00)
 
@@ -60,6 +62,10 @@ fun SettingsTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier =
     val registering by model.registering.collectAsStateWithLifecycle()
     val name by model.deviceName.collectAsStateWithLifecycle()
     var confirmingSignOut by remember { mutableStateOf(false) }
+    var showsInCallLog by remember { mutableStateOf(CallManager.settings.showsCallsInCallLog) }
+    var savesAudio by remember { mutableStateOf(CallManager.settings.savesCallAudio) }
+    val records by CallManager.history.records.collectAsStateWithLifecycle()
+    val savedAudioBytes = remember(records) { CallManager.history.totalAudioBytes }
     val baseUrl = session?.baseUrl.orEmpty()
     val insecure = ServerAddress.isInsecure(baseUrl)
 
@@ -90,7 +96,16 @@ fun SettingsTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier =
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Section("This device", footer = "Use the entity ID to call this phone from automations.") {
+            Section(
+                "This device",
+                footer = if (CallManager.callLogSupported) {
+                    "Use the entity ID to call this phone from automations. With \"Show calls in call log\" on, " +
+                        "calls with Home Assistant appear in the Phone app."
+                } else {
+                    "Use the entity ID to call this phone from automations. This phone's Phone app doesn't " +
+                        "list calls from other apps."
+                },
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = model::setDeviceName,
@@ -102,6 +117,28 @@ fun SettingsTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier =
                 )
                 Row("Entity ID") {
                     SelectionContainer { Text(registration.entityId ?: "Not added yet") }
+                }
+                if (CallManager.callLogSupported) {
+                    SwitchRow("Show calls in call log", showsInCallLog) {
+                        showsInCallLog = it
+                        CallManager.setShowsCallsInCallLog(it)
+                    }
+                } else {
+                    SwitchRow("Show calls in call log", checked = false, enabled = false, note = "Unsupported") {}
+                }
+            }
+
+            Section(
+                "Calls",
+                footer = "Keeps a recording of what's said on each call, encrypted and on this phone only, so you " +
+                    "can tap a line in Calls to hear it again. Recordings are deleted with their call.",
+            ) {
+                SwitchRow("Save call audio", savesAudio) {
+                    savesAudio = it
+                    CallManager.settings.savesCallAudio = it
+                }
+                if (savedAudioBytes > 0) {
+                    Row("Saved audio") { Text(CallFormat.size(savedAudioBytes)) }
                 }
             }
 
@@ -191,6 +228,33 @@ fun Section(header: String?, footer: String? = null, content: @Composable () -> 
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
+    }
+}
+
+/** A label on the left, a switch on the right. */
+@Composable
+private fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    note: String? = null,
+    onChange: (Boolean) -> Unit,
+) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(
+                label,
+                color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            note?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

@@ -35,9 +35,22 @@ class CallProtocol(
         fun onRemoteEnd(hangup: Boolean, answeredElsewhere: Boolean)
         /** Fetch and play media, then call [played] with [id]. */
         fun onPlayUrl(url: String, id: Int)
+        /** The audio of transcript line [index] (counting from 0, both roles). */
+        fun onLineAudio(index: Int, audio: RecordedAudio) {}
     }
 
     private var incoming: Pair<Int, PlaybackStream>? = null
+
+    // Pairing audio with transcript lines, by role, as on iOS. Each clip Home
+    // Assistant sends is one assistant line; each listening window is one user
+    // line. Whichever comes first waits for the other. A listening window with
+    // no transcript (nothing said) is dropped when the next one starts.
+    private var incomingAudio: RecordedAudio? = null
+    private var lineCount = 0
+    private val lineWaitingForAudio = mutableMapOf<String, Int>()
+    private val audioWaitingForLine = mutableMapOf<String, RecordedAudio>()
+    /** Microphone audio this listening window (guarded by `this`). */
+    private var heardAudio: RecordedAudio? = null
 
     @Volatile var listening = false
         private set
@@ -60,6 +73,7 @@ class CallProtocol(
                 val rate = msg.optInt("rate", 16000)
                 val channels = msg.optInt("channels", 1)
                 incoming = id to playback.beginStream(rate, channels)
+                incomingAudio = RecordedAudio(rate, channels)
                 log("receiving clip $id: rate=$rate channels=$channels")
             }
             "audio_end" -> {
@@ -69,6 +83,7 @@ class CallProtocol(
                     return played(id)
                 }
                 incoming = null
+                clipFinished()
                 item.second.end {
                     log("clip $id played")
                     played(id)
@@ -88,7 +103,8 @@ class CallProtocol(
                 val tone = msg.optBoolean("tone", true)
                 log("listening (tone=$tone)")
                 if (tone) playback.playTone(Tone.LISTEN) {}
-                synchronized(this) { levelPeak = 0; levelBytes = 0 }
+                synchronized(this) { levelPeak = 0; levelBytes = 0; heardAudio = RecordedAudio(16000, 1) }
+                audioWaitingForLine.remove("user")
                 listening = true
             }
             "stream_mic" -> {
@@ -99,17 +115,21 @@ class CallProtocol(
                 log("Home Assistant heard you: stopping playback")
                 // Home Assistant counts interrupted items as finished: no `played`.
                 incoming = null
+                clipFinished() // what arrived before the interruption
                 playback.stopPlayback()
             }
             "stop_listening" -> {
                 log("stop listening")
                 listening = false
+                val heard = synchronized(this) { heardAudio.also { heardAudio = null } }
+                if (heard != null && heard.size > 0) audioReady(heard, "user")
             }
             "transcript" -> {
                 val role = msg.optString("role")
                 val line = msg.optString("text")
                 log("transcript $role: $line")
                 events.onTranscript(role, line)
+                lineArrived(role)
             }
             "hangup" -> {
                 log("Home Assistant hung up: ${msg.optString("reason")}")
@@ -127,7 +147,26 @@ class CallProtocol(
 
     /** Binary frame: audio for the clip being received. */
     fun handle(bytes: ByteArray) {
-        incoming?.second?.append(bytes)
+        val item = incoming ?: return
+        item.second.append(bytes)
+        incomingAudio?.append(bytes)
+    }
+
+    private fun clipFinished() {
+        val clip = incomingAudio ?: return
+        incomingAudio = null
+        if (clip.size > 0) audioReady(clip, "assistant")
+    }
+
+    private fun audioReady(clip: RecordedAudio, role: String) {
+        val index = lineWaitingForAudio.remove(role)
+        if (index != null) events.onLineAudio(index, clip) else audioWaitingForLine[role] = clip
+    }
+
+    private fun lineArrived(role: String) {
+        val index = lineCount++
+        val clip = audioWaitingForLine.remove(role)
+        if (clip != null) events.onLineAudio(index, clip) else lineWaitingForAudio[role] = index
     }
 
     fun played(id: Int) = send(JSONObject().put("type", "played").put("id", id))
@@ -147,6 +186,7 @@ class CallProtocol(
             i += 2
         }
         val report = synchronized(this) {
+            heardAudio?.append(pcm, length)
             levelPeak = maxOf(levelPeak, peak)
             levelBytes += length
             if (levelBytes < LEVEL_EVERY_BYTES) return

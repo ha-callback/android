@@ -1,5 +1,7 @@
 package com.example.hacallback.call
 
+import java.util.UUID
+import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -10,42 +12,153 @@ data class CallRecord(
     val caller: String,
     val startedAt: Long,
     val endedAt: Long? = null,
-    val lines: List<CallUiState.Line> = emptyList(),
+    val lines: List<Line> = emptyList(),
 ) {
+    /** A line of the call. [audioBytes]: saved audio (sealed AAC), or null if none. */
+    data class Line(
+        val role: String,
+        val text: String,
+        val id: String = UUID.randomUUID().toString(),
+        val audioBytes: Int? = null,
+    )
+
     val durationMillis: Long? get() = endedAt?.let { it - startedAt }
+
+    /** Saved audio for the whole call, in bytes. */
+    val audioBytes: Int get() = lines.sumOf { it.audioBytes ?: 0 }
+    val linesWithAudio: Int get() = lines.count { it.audioBytes != null }
+
+    /** Whether the user said anything; calls where they didn't aren't kept. */
+    val userSpoke: Boolean get() = lines.any { it.role == "user" && it.text.isNotBlank() }
+
+    companion object
 }
 
 /**
- * The Calls tab: the call in progress and past calls, newest first. Kept in
- * memory for now; saving it (encrypted) comes with call history in phase 5.
+ * The Calls tab: the call in progress and past calls, newest first, kept
+ * encrypted on this phone ([store]). With "Save call audio" on, each line's
+ * audio is kept too ([audio]), sealed with the same key, once the call ends.
+ * [background] runs file work in order, off the main thread.
  */
-class CallHistory(private val now: () -> Long = System::currentTimeMillis) {
+class CallHistory(
+    private val store: CallHistoryStore,
+    private val audio: CallAudioStore,
+    private val settings: CallSettings,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val background: (() -> Unit) -> Unit = Executors.newSingleThreadExecutor().let { e -> { task -> e.execute(task) } },
+) {
     private val _current = MutableStateFlow<CallRecord?>(null)
     val current: StateFlow<CallRecord?> = _current
     private val _records = MutableStateFlow<List<CallRecord>>(emptyList())
     val records: StateFlow<List<CallRecord>> = _records
 
+    /** Audio paired with lines of the call in progress, by line index. */
+    private val currentAudio = mutableMapOf<Int, RecordedAudio>()
+
+    init {
+        background {
+            val saved = store.load()
+            // Calls that ended while loading go first.
+            _records.update { (it + saved).take(LIMIT) }
+        }
+    }
+
     fun start(id: String, caller: String) {
         _current.value?.let { end(it.id) }
+        synchronized(currentAudio) { currentAudio.clear() }
         _current.value = CallRecord(id, caller, startedAt = now())
     }
 
     fun addLine(id: String, role: String, text: String) {
-        _current.update { if (it?.id == id) it.copy(lines = it.lines + CallUiState.Line(role, text)) else it }
+        _current.update { if (it?.id == id) it.copy(lines = it.lines + CallRecord.Line(role, text)) else it }
     }
 
-    /** The call is over; it moves to the top of the list. */
+    /** Audio for line [index] of call [id], from the call session. */
+    fun addAudio(id: String, index: Int, clip: RecordedAudio) {
+        if (_current.value?.id != id) return
+        synchronized(currentAudio) { currentAudio[index] = clip }
+    }
+
+    /**
+     * The call is over; it moves to the top of the list and is saved. A call
+     * where the user said nothing is forgotten instead (nothing to look back on).
+     */
     fun end(id: String) {
         val call = _current.value?.takeIf { it.id == id } ?: return
         _current.value = null
-        _records.update { listOf(call.copy(endedAt = now())) + it }
+        val heard = synchronized(currentAudio) { currentAudio.toMap().also { currentAudio.clear() } }
+        if (!call.userSpoke) return
+        val finished = call.copy(endedAt = now())
+        var dropped: List<CallRecord> = emptyList()
+        _records.update { list ->
+            val all = listOf(finished) + list
+            dropped = all.drop(LIMIT)
+            all.take(LIMIT)
+        }
+        deleteAudio(dropped)
+        save()
+        if (settings.savesCallAudio) saveAudio(heard, finished)
     }
 
     fun record(id: String): CallRecord? = _current.value?.takeIf { it.id == id } ?: _records.value.firstOrNull { it.id == id }
 
-    fun delete(id: String) = _records.update { list -> list.filterNot { it.id == id } }
+    /** A line's saved audio, as .m4a bytes. Reads a file: not on the main thread. */
+    fun audio(line: CallRecord.Line): ByteArray? = if (line.audioBytes == null) null else audio.load(line.id)
+
+    /** Saved audio for all calls, in bytes. */
+    val totalAudioBytes: Int get() = _records.value.sumOf { it.audioBytes }
+
+    fun delete(id: String) {
+        val removed = _records.value.filter { it.id == id }
+        _records.update { list -> list.filterNot { it.id == id } }
+        deleteAudio(removed)
+        save()
+    }
 
     fun clear() {
         _records.value = emptyList()
+        background {
+            store.save(emptyList())
+            audio.deleteAll()
+        }
     }
+
+    private fun save() {
+        background { store.save(_records.value) }
+    }
+
+    private fun deleteAudio(removed: List<CallRecord>) {
+        val ids = removed.flatMap { call -> call.lines.filter { it.audioBytes != null }.map { it.id } }
+        if (ids.isNotEmpty()) background { audio.delete(ids) }
+    }
+
+    /** Encode and seal the call's audio, then note which lines have it. */
+    private fun saveAudio(heard: Map<Int, RecordedAudio>, call: CallRecord) {
+        val clips = heard.mapNotNull { (index, clip) -> call.lines.getOrNull(index)?.let { it.id to clip } }
+        if (clips.isEmpty()) return
+        background {
+            val saved = clips.mapNotNull { (lineId, clip) -> audio.save(clip, lineId)?.let { lineId to it } }.toMap()
+            var kept = false
+            _records.update { list ->
+                list.map { record ->
+                    if (record.id != call.id) return@map record
+                    kept = true
+                    record.copy(lines = record.lines.map { line -> saved[line.id]?.let { line.copy(audioBytes = it) } ?: line })
+                }
+            }
+            if (kept) store.save(_records.value) else audio.delete(saved.keys) // deleted meanwhile
+        }
+    }
+
+    companion object {
+        const val LIMIT = 100
+    }
+}
+
+/** The user's choices about calls, kept in the app's preferences. */
+interface CallSettings {
+    /** Keep each call's audio. On by default; switching it off stops saving. */
+    var savesCallAudio: Boolean
+    /** Ask for calls with Home Assistant to show in the Phone app's call log. */
+    var showsCallsInCallLog: Boolean
 }

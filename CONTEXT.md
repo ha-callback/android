@@ -112,9 +112,22 @@ auth/   HaClient (register, relay), LoginApi (token exchange, QR pairing, server
         (PKCE), Registration (status text, Retry), TokenStore, Http
 debug/  DebugLog (rolling log: logcat + files/callback-debug.log; shared from
         Settings > Debug through a FileProvider), DebugLogBuffer (testable core)
-call/   CallManager (Telecom; incoming, and "Call home" outgoing), CallHistory
-        (Calls tab, in memory), CallService, CallSession (socket), CallProtocol
-        (messages), CallAudio (streamed playback, mic), Tone, Notifications, CallActionReceiver
+call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
+        setting), CallHistory (Calls tab: last 100 calls where the user said
+        something, as on iOS; saved through
+        CallHistoryStore; line audio through CallAudioStore once the call
+        ends; CallSettings), CallStorage (AesGcmSealer with an Android Keystore
+        key "call_history", FileCallHistoryStore: files/call-history.sealed,
+        FileCallAudioStore: files/call-audio/<line id>.sealed, RecordedAudio),
+        SavedAudio (PrefsCallSettings, AacEncoder: MediaCodec AAC-LC in an
+        .m4a via a temp file in cacheDir, ClipPlayer: MediaPlayer from memory,
+        progress for the bubble's bar), TelecomAccount.java (core-telecom's
+        internal phone account), CallService, CallSession (socket),
+        CallProtocol (messages; pairs audio with transcript lines like iOS:
+        each clip is an assistant line, each listen..stop_listening window a
+        user line, whichever comes first waits, a window with no transcript is
+        dropped at the next listen), CallAudio (streamed playback, mic), Tone,
+        Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
 ui/     RootScreen (login, permissions), LoginModel (address prompt, http
         warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab
@@ -163,7 +176,26 @@ The user asked for feature parity with the iOS app, in phases:
    bug button opens Debug (view, share the log). All app logging goes
    through `DebugLog`.
 4. In-call screen: transcript, listening/speaking, progress bar, mute, speaker.
-5. Call history (encrypted), saved audio and replay.
+5. **Call history (done, 2026-12-08; on the emulator with a demo call, not
+   yet with a real call).** Encrypted history and line audio as on iOS (see
+   `call/` above). Settings: "Show calls in call log" (Android 11+, default
+   on) and "Save call audio" (default on, with the total saved). A line with
+   audio has a play icon; while it plays a bar under the bubble shows
+   progress. Call log: core-telecom registers its phone account without
+   `PhoneAccount.EXTRA_LOG_SELF_MANAGED_CALLS`, so `CallManager` registers
+   the same account again with it set to the setting.
+   `TelecomManager.getPhoneAccount` needs READ_PHONE_NUMBERS on Android 17,
+   so the account comes from core-telecom through `TelecomAccount.java`. The
+   call's address is `hacallback:<caller>`, which is what the call log
+   shows. Works on the emulator (Android 17). Samsung (SM-S901E, Android 16,
+   One UI 8) doesn't log them: `dumpsys telecom` shows SamsungCallLogManager
+   marking each Callback call `okayToLog : false` although the app set the
+   extra. Writing the log ourselves would need WRITE_CALL_LOG, which Play
+   allows only for default phone apps. Android can't tell an app whether its
+   calls will be listed, so `CallLogSupport` goes by maker and version:
+   Android 11+, and for Samsung Android 17+ (One UI 9, which reportedly lists
+   other apps' calls). Where unsupported, Settings shows the switch off,
+   disabled and labelled "Unsupported".
 
 Build and test (needs `ANDROID_HOME`, e.g. `~/Library/Android/sdk`):
 

@@ -37,7 +37,7 @@ class FakePlayback : CallPlayback {
 }
 
 /** A protocol wired to fakes, plus what it sent and reported. */
-class FakeCall {
+class FakeCall(private val onLineAudio: (Int, RecordedAudio) -> Unit = { _, _ -> }) {
     val playback = FakePlayback()
     val sent = mutableListOf<JSONObject>()
     val transcript = mutableListOf<Pair<String, String>>()
@@ -60,6 +60,8 @@ class FakeCall {
             override fun onPlayUrl(url: String, id: Int) {
                 urls += url to id
             }
+
+            override fun onLineAudio(index: Int, audio: RecordedAudio) = onLineAudio.invoke(index, audio)
         },
         log = { logs += it },
     )

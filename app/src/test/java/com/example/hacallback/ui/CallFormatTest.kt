@@ -18,4 +18,19 @@ class CallFormatTest {
 
     @Test
     fun hoursAndMinutes() = assertEquals("1 h 3 min", CallFormat.duration(3_780_000))
+
+    @Test
+    fun smallSizesAreInBytes() = assertEquals("800 bytes", CallFormat.size(800))
+
+    @Test
+    fun sizesUnderAMegabyteAreInKilobytes() = assertEquals("42 KB", CallFormat.size(41_900))
+
+    @Test
+    fun largeSizesAreInMegabytes() = assertEquals("4.2 MB", CallFormat.size(4_200_000))
+
+    @Test
+    fun savedAudioSaysHowManyLines() = assertEquals("Audio saved for 3 lines · 42 KB", CallFormat.savedAudio(3, 42_000))
+
+    @Test
+    fun savedAudioForOneLine() = assertEquals("Audio saved for 1 line · 800 bytes", CallFormat.savedAudio(1, 800))
 }

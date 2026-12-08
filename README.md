@@ -19,6 +19,16 @@ Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
   encrypted with an Android Keystore key.
 - Connects to Home Assistant while ringing, so the ringing stops ("answered
   elsewhere") when another device answers first.
+- **Calls tab**: the last 100 calls with what was said (calls where you
+  said nothing aren't kept), stored on the phone
+  encrypted with AES-256-GCM (key in the Android Keystore). With **Save call
+  audio** on (the default), each line's audio is kept too, as AAC encrypted
+  with the same key. Tap a line to hear it again. Recordings are deleted with
+  their call.
+- **Call log**: with **Show calls in call log** on (the default, Android 11+),
+  calls with Home Assistant also appear in the Phone app. Samsung's Phone
+  app only lists other apps' calls from One UI 9 (Android 17), so on older
+  Samsung phones the switch is off and marked **Unsupported**.
 
 Implements the integration's protocol spec (`spec/openapi.yaml` and
 `spec/asyncapi.yaml` in ha-callback/integration) and the relay API (ha-callback/relay).
@@ -68,7 +78,8 @@ The home screen walks through these:
 - **Review needs a working server**: give reviewers a demo Home Assistant instance with the
   integration installed and a test user.
 - **Privacy**: the Data safety form and privacy policy must say that the relay
-  receives the FCM token and IP address. Audio never touches your servers.
+  receives the FCM token and IP address. Audio never touches your servers;
+  saved call audio stays encrypted on the phone.
 - **Name and branding**: Home Assistant is a trademark of the Open Home
   Foundation. Don't present the app as official.
 - Replace the placeholder icon in `res/drawable/ic_launcher.xml`.

@@ -39,6 +39,8 @@ class CallSession(
         fun onRemoteEnd(reason: String)
         fun onTranscript(role: String, text: String)
         fun onConnected()
+        /** The audio of transcript line [index] of this call. */
+        fun onLineAudio(index: Int, audio: RecordedAudio)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -68,6 +70,7 @@ class CallSession(
                 else -> end("missed")
             }
             override fun onPlayUrl(url: String, id: Int) = playUrl(url, id)
+            override fun onLineAudio(index: Int, audio: RecordedAudio) = listener.onLineAudio(index, audio)
         },
         log = ::log,
     )
