@@ -201,7 +201,7 @@ object CallManager {
         val call = Call(callId, "Home Assistant")
         current = call
         call.session = CallSession(app, callId, sessionListener(call))
-        history.start(callId, call.caller)
+        history.start(callId, call.caller, outgoing = true)
         clips.stop()
         _state.value = CallUiState(call.caller, CallUiState.Phase.CONNECTING)
         call.answered = true

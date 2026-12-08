@@ -4,9 +4,12 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,13 +20,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,11 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
 import com.example.hacallback.call.CallManager
 
-private val Green = Color(0xFF43A047)
 private val Red = Color(0xFFE53935)
 
 /** The Home tab: one big button to call Home Assistant (or hang up). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTab(modifier: Modifier = Modifier) {
     val call by CallManager.state.collectAsStateWithLifecycle()
@@ -53,54 +52,56 @@ fun HomeTab(modifier: Modifier = Modifier) {
         if (it) CallManager.callHome()
     }
 
-    Scaffold(modifier, topBar = { TopAppBar(title = { Text("Callback") }) }) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(32.dp),
-        ) {
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = {
-                    when {
-                        onCall -> CallManager.hangUp()
-                        CallManager.microphoneAllowed -> CallManager.callHome()
-                        else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = if (onCall) Red else Green, contentColor = Color.White),
-                modifier = Modifier
-                    .size(220.dp)
-                    .shadow(16.dp, CircleShape, ambientColor = if (onCall) Red else Green, spotColor = if (onCall) Red else Green),
+    Scaffold(modifier) { padding ->
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            // Centred on the screen; scrolls if it doesn't fit.
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        painterResource(if (onCall) R.drawable.mdi_phone_hangup else R.drawable.mdi_phone),
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        if (onCall) "Hang up" else "Call home",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Button(
+                    onClick = {
+                        when {
+                            onCall -> CallManager.hangUp()
+                            CallManager.microphoneAllowed -> CallManager.callHome()
+                            else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = if (onCall) Red else CallGreen, contentColor = Color.White),
+                    modifier = Modifier
+                        .size(220.dp)
+                        .shadow(16.dp, CircleShape, ambientColor = if (onCall) Red else CallGreen, spotColor = if (onCall) Red else CallGreen),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            painterResource(if (onCall) R.drawable.mdi_phone_hangup else R.drawable.mdi_phone),
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if (onCall) "Hang up" else "Call home",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
+                Text(
+                    call?.let { "On a call with ${it.caller}. What's said appears in Calls." }
+                        ?: "Talk to your Home Assistant's assistant. Ask anything it can do, like \"How many lights " +
+                        "are on?\" The call stays open until you hang up or stay quiet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 360.dp),
+                )
             }
-            Text(
-                call?.let { "On a call with ${it.caller}. What's said appears in Calls." }
-                    ?: "Talk to your Home Assistant's assistant. Ask anything it can do, like \"How many lights " +
-                    "are on?\" The call stays open until you hang up or stay quiet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 360.dp),
-            )
         }
     }
 

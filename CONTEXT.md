@@ -179,8 +179,12 @@ The user asked for feature parity with the iOS app, in phases:
    Android falls back to the built-in relay.
 3. **Screens (done; on the Samsung, tabs not screenshotted yet).** Home,
    Calls and Settings tabs like iOS, each with its own back stack
-   (`SignedInScreen`). Home: a big "Call home" button (`POST
-   /api/callback/calls`, then an outgoing Telecom call). Calls: the call in
+   (`SignedInScreen`). Home: a big green "Call home" button centred on the
+   screen, no title bar (`POST /api/callback/calls`, then an outgoing
+   Telecom call). Calls: each row starts with an incoming (Home Assistant
+   blue) or outgoing (green) icon from `CallRecord.isOutgoing` (`outgoing`,
+   set by `CallHistory.start(outgoing = true)` for "Call home", or for older
+   calls `info.trigger == "app"`); colours in `ui/Colours.kt`. Calls: the call in
    progress and earlier calls with what was said; kept in memory only until
    phase 5. Settings: name, entity ID, server, connection (http warning),
    status with Retry, permissions, sign out (asks first, clears Calls); the

@@ -15,6 +15,8 @@ data class CallRecord(
     val lines: List<Line> = emptyList(),
     /** How the call started and which assistant answered, if Home Assistant said. */
     val info: CallInfo? = null,
+    /** This phone called Home Assistant; null for calls saved before this was kept. */
+    val outgoing: Boolean? = null,
 ) {
     /** A line of the call. [audioBytes]: saved audio (sealed AAC), or null if none. */
     data class Line(
@@ -25,6 +27,9 @@ data class CallRecord(
     )
 
     val durationMillis: Long? get() = endedAt?.let { it - startedAt }
+
+    /** This phone placed the call. Older calls go by what Home Assistant said started it. */
+    val isOutgoing: Boolean get() = outgoing ?: (info?.trigger == "app")
 
     /** Saved audio for the whole call, in bytes. */
     val audioBytes: Int get() = lines.sumOf { it.audioBytes ?: 0 }
@@ -93,10 +98,10 @@ class CallHistory(
         }
     }
 
-    fun start(id: String, caller: String) {
+    fun start(id: String, caller: String, outgoing: Boolean = false) {
         _current.value?.let { end(it.id) }
         synchronized(currentAudio) { currentAudio.clear() }
-        _current.value = CallRecord(id, caller, startedAt = now())
+        _current.value = CallRecord(id, caller, startedAt = now(), outgoing = outgoing)
     }
 
     fun addLine(id: String, role: String, text: String) {

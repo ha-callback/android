@@ -83,6 +83,20 @@ class FileCallHistoryStoreTest {
     }
 
     @Test
+    fun keepsThatThePhoneCalled() {
+        val file = File(tempDir(), "history.sealed")
+        val sealer = newSealer()
+        FileCallHistoryStore(file, sealer).save(listOf(record.copy(outgoing = true)))
+        assertEquals(true, FileCallHistoryStore(file, sealer).load().single().outgoing)
+    }
+
+    @Test
+    fun olderCallsLoadWithoutADirection() {
+        val json = CallRecord.listToJson(listOf(record))
+        assertEquals(null, CallRecord.listFromJson(json).single().outgoing)
+    }
+
+    @Test
     fun howTheCallStartedIsEncrypted() {
         val file = File(tempDir(), "history.sealed")
         FileCallHistoryStore(file, newSealer()).save(listOf(record.copy(info = CallInfo("callback.ask_question"))))

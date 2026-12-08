@@ -184,14 +184,15 @@ private fun CallRow(call: CallRecord, live: Boolean, onClick: () -> Unit) {
         call.lines.firstOrNull()?.text ?: "Nothing was said.",
     ).joinToString(" · ")
     ListItem(
+        leadingContent = { DirectionIcon(call.isOutgoing) },
         headlineContent = { Text(call.caller, fontWeight = FontWeight.SemiBold) },
         supportingContent = { Text(summary, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             if (live) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.mdi_phone), null, Modifier.size(14.dp), tint = Color(0xFF43A047))
+                    Icon(painterResource(R.drawable.mdi_phone), null, Modifier.size(14.dp), tint = CallGreen)
                     Spacer(Modifier.size(4.dp))
-                    Text("On call", style = MaterialTheme.typography.labelMedium, color = Color(0xFF43A047))
+                    Text("On call", style = MaterialTheme.typography.labelMedium, color = CallGreen)
                 }
             } else {
                 Text(
@@ -202,6 +203,17 @@ private fun CallRow(call: CallRecord, live: Boolean, onClick: () -> Unit) {
             }
         },
         modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** An arrow into or out of a phone: who placed the call. */
+@Composable
+private fun DirectionIcon(outgoing: Boolean) {
+    Icon(
+        painterResource(if (outgoing) R.drawable.mdi_phone_outgoing else R.drawable.mdi_phone_incoming),
+        contentDescription = if (outgoing) "Outgoing call" else "Incoming call",
+        modifier = Modifier.size(22.dp),
+        tint = if (outgoing) CallGreen else HomeAssistantBlue,
     )
 }
 

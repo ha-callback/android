@@ -147,6 +147,7 @@ internal fun CallRecord.toJson(): JSONObject = JSONObject()
     .put("id", id).put("caller", caller).put("startedAt", startedAt)
     .apply { endedAt?.let { put("endedAt", it) } }
     .apply { info?.let { put("info", it.toJson()) } }
+    .apply { outgoing?.let { put("outgoing", it) } }
     .put(
         "lines",
         JSONArray().apply {
@@ -167,6 +168,7 @@ internal fun CallRecord.Companion.fromJson(json: JSONObject): CallRecord {
         startedAt = json.getLong("startedAt"),
         endedAt = if (json.has("endedAt")) json.getLong("endedAt") else null,
         info = json.optJSONObject("info")?.let(CallInfo::fromJson),
+        outgoing = if (json.has("outgoing")) json.getBoolean("outgoing") else null,
         lines = (0 until lines.length()).map { i ->
             val line = lines.getJSONObject(i)
             CallRecord.Line(
