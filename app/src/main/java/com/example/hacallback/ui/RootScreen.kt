@@ -260,15 +260,3 @@ fun Permissions(context: Context) {
         }
     }
 }
-
-@Composable
-fun TranscriptLine(role: String, text: String) {
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(
-            painterResource(if (role == "user") R.drawable.mdi_account else R.drawable.mdi_home),
-            contentDescription = role,
-            tint = if (role == "user") Color(0xFF1E88E5) else Color(0xFFFB8C00),
-        )
-        Text(text)
-    }
-}

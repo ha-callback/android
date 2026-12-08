@@ -20,6 +20,15 @@ class CallFormatTest {
     fun hoursAndMinutes() = assertEquals("1 h 3 min", CallFormat.duration(3_780_000))
 
     @Test
+    fun timerShowsMinutesAndSeconds() = assertEquals("0:07", CallFormat.elapsed(7_900))
+
+    @Test
+    fun timerKeepsCountingMinutesPastAnHour() = assertEquals("75:02", CallFormat.elapsed(4_502_000))
+
+    @Test
+    fun timerIsNeverNegative() = assertEquals("0:00", CallFormat.elapsed(-500))
+
+    @Test
     fun smallSizesAreInBytes() = assertEquals("800 bytes", CallFormat.size(800))
 
     @Test

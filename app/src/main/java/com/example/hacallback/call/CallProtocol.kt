@@ -7,8 +7,34 @@ interface CallPlayback {
     /** Start an item that plays as its audio arrives. */
     fun beginStream(rate: Int, channels: Int): PlaybackStream
     fun playTone(tone: Tone, done: () -> Unit)
+    /** A short vibration with the listening beep, for when the phone is at your ear. */
+    fun buzz()
     /** Stop at once and drop everything queued, without calling their `done`. */
     fun stopPlayback()
+}
+
+/** What Home Assistant is doing, for the call screen. */
+enum class AssistantActivity { IDLE, LISTENING, SPEAKING }
+
+/**
+ * How far through reading out an assistant line the phone is (as on iOS).
+ * Times are [android.os.SystemClock.uptimeMillis].
+ */
+data class SpeechProgress(
+    /** The transcript line being read out, once it's known. */
+    val lineIndex: Int?,
+    /** When the clip started playing; null until its first audio arrives. */
+    val startedAt: Long?,
+    /** Seconds of audio received so far: the clip's full length once [complete]. */
+    val seconds: Double,
+    val complete: Boolean,
+) {
+    /** 0..1 at [now]. While the clip is still arriving it stops short of the end. */
+    fun fraction(now: Long): Float {
+        if (startedAt == null || seconds <= 0) return 0f
+        val value = (now - startedAt) / 1000.0 / seconds
+        return value.coerceIn(0.0, if (complete) 1.0 else 0.95).toFloat()
+    }
 }
 
 interface PlaybackStream {
@@ -28,6 +54,7 @@ class CallProtocol(
     private val send: (JSONObject) -> Unit,
     private val events: Events,
     private val log: (String) -> Unit,
+    private val clock: () -> Long = { android.os.SystemClock.uptimeMillis() },
 ) {
     interface Events {
         fun onTranscript(role: String, text: String)
@@ -37,7 +64,26 @@ class CallProtocol(
         fun onPlayUrl(url: String, id: Int)
         /** The audio of transcript line [index] (counting from 0, both roles). */
         fun onLineAudio(index: Int, audio: RecordedAudio) {}
+        /** Listening, speaking or neither. Speaking wins: with barge-in the microphone is open while Home Assistant talks. */
+        fun onActivity(activity: AssistantActivity) {}
+        /** The line being read out and how far through it; null when nothing is. */
+        fun onSpeech(progress: SpeechProgress?) {}
     }
+
+    /** A clip being received or played, for read-out progress. */
+    private class Spoken(val id: Int, val bytesPerSecond: Double) {
+        var lineIndex: Int? = null
+        var startedAt: Long? = null
+        var seconds = 0.0
+        var complete = false
+    }
+
+    private var playingCount = 0
+    private var activity = AssistantActivity.IDLE
+    private val spoken = mutableListOf<Spoken>()
+    private var speech: SpeechProgress? = null
+    /** The clip whose audio is waiting for its assistant line. */
+    private var waitingClipId: Int? = null
 
     private var incoming: Pair<Int, PlaybackStream>? = null
 
@@ -74,6 +120,8 @@ class CallProtocol(
                 val channels = msg.optInt("channels", 1)
                 incoming = id to playback.beginStream(rate, channels)
                 incomingAudio = RecordedAudio(rate, channels)
+                startedPlaying()
+                spoken += Spoken(id, rate * 2.0 * maxOf(channels, 1))
                 log("receiving clip $id: rate=$rate channels=$channels")
             }
             "audio_end" -> {
@@ -83,9 +131,13 @@ class CallProtocol(
                     return played(id)
                 }
                 incoming = null
-                clipFinished()
+                clipFinished(id)
+                spoken.firstOrNull { it.id == id }?.complete = true
+                updateSpeech()
                 item.second.end {
                     log("clip $id played")
+                    stoppedPlaying()
+                    clipPlayed(id)
                     played(id)
                 }
             }
@@ -97,15 +149,20 @@ class CallProtocol(
             "play_url" -> {
                 val url = msg.optString("url")
                 log("media to play: $url")
+                startedPlaying()
                 events.onPlayUrl(url, id)
             }
             "listen" -> {
                 val tone = msg.optBoolean("tone", true)
                 log("listening (tone=$tone)")
-                if (tone) playback.playTone(Tone.LISTEN) {}
+                if (tone) {
+                    playback.playTone(Tone.LISTEN) {}
+                    playback.buzz()
+                }
                 synchronized(this) { levelPeak = 0; levelBytes = 0; heardAudio = RecordedAudio(16000, 1) }
                 audioWaitingForLine.remove("user")
                 listening = true
+                updateActivity()
             }
             "stream_mic" -> {
                 streamMic = msg.optBoolean("enabled", false)
@@ -114,13 +171,19 @@ class CallProtocol(
             "stop_playback" -> {
                 log("Home Assistant heard you: stopping playback")
                 // Home Assistant counts interrupted items as finished: no `played`.
+                val interrupted = incoming?.first
                 incoming = null
-                clipFinished() // what arrived before the interruption
+                clipFinished(interrupted) // what arrived before the interruption
                 playback.stopPlayback()
+                playingCount = 0
+                updateActivity()
+                spoken.clear()
+                updateSpeech()
             }
             "stop_listening" -> {
                 log("stop listening")
                 listening = false
+                updateActivity()
                 val heard = synchronized(this) { heardAudio.also { heardAudio = null } }
                 if (heard != null && heard.size > 0) audioReady(heard, "user")
             }
@@ -150,26 +213,104 @@ class CallProtocol(
         val item = incoming ?: return
         item.second.append(bytes)
         incomingAudio?.append(bytes)
+        received(bytes.size, item.first)
     }
 
-    private fun clipFinished() {
+    private fun clipFinished(id: Int?) {
         val clip = incomingAudio ?: return
         incomingAudio = null
-        if (clip.size > 0) audioReady(clip, "assistant")
+        if (clip.size > 0) audioReady(clip, "assistant", id)
     }
 
-    private fun audioReady(clip: RecordedAudio, role: String) {
+    private fun audioReady(clip: RecordedAudio, role: String, clipId: Int? = null) {
         val index = lineWaitingForAudio.remove(role)
-        if (index != null) events.onLineAudio(index, clip) else audioWaitingForLine[role] = clip
+        if (index != null) {
+            events.onLineAudio(index, clip)
+            setLine(index, clipId)
+        } else {
+            audioWaitingForLine[role] = clip
+            if (role == "assistant") waitingClipId = clipId
+        }
     }
 
     private fun lineArrived(role: String) {
         val index = lineCount++
         val clip = audioWaitingForLine.remove(role)
-        if (clip != null) events.onLineAudio(index, clip) else lineWaitingForAudio[role] = index
+        if (clip != null) {
+            events.onLineAudio(index, clip)
+            if (role == "assistant") {
+                setLine(index, waitingClipId)
+                waitingClipId = null
+            }
+        } else {
+            lineWaitingForAudio[role] = index
+        }
+        updateSpeech()
     }
 
-    fun played(id: Int) = send(JSONObject().put("type", "played").put("id", id))
+    private fun played(id: Int) = send(JSONObject().put("type", "played").put("id", id))
+
+    /** Media from [Events.onPlayUrl] has finished (or failed). */
+    fun urlPlayed(id: Int) {
+        stoppedPlaying()
+        played(id)
+    }
+
+    // region Activity and read-out progress (as on iOS)
+
+    private fun startedPlaying() {
+        playingCount++
+        updateActivity()
+    }
+
+    private fun stoppedPlaying() {
+        playingCount = maxOf(0, playingCount - 1)
+        updateActivity()
+    }
+
+    private fun updateActivity() {
+        val now = when {
+            playingCount > 0 -> AssistantActivity.SPEAKING
+            listening -> AssistantActivity.LISTENING
+            else -> AssistantActivity.IDLE
+        }
+        if (now == activity) return
+        activity = now
+        events.onActivity(now)
+    }
+
+    private fun received(bytes: Int, clipId: Int) {
+        val i = spoken.indexOfFirst { it.id == clipId }
+        if (i < 0) return
+        spoken[i].seconds += bytes / spoken[i].bytesPerSecond
+        if (i == 0 && spoken[i].startedAt == null) spoken[i].startedAt = clock()
+        updateSpeech()
+    }
+
+    private fun clipPlayed(id: Int) {
+        spoken.removeAll { it.id == id }
+        spoken.firstOrNull()?.let { if (it.startedAt == null && it.seconds > 0) it.startedAt = clock() }
+        updateSpeech()
+    }
+
+    private fun setLine(index: Int, clipId: Int?) {
+        val clip = spoken.firstOrNull { it.id == clipId } ?: return
+        clip.lineIndex = index
+        updateSpeech()
+    }
+
+    private fun updateSpeech() {
+        val now = spoken.firstOrNull()?.let { head ->
+            // A line that arrived while its clip is still coming is that clip's.
+            val line = head.lineIndex ?: if (head.id == incoming?.first) lineWaitingForAudio["assistant"] else null
+            SpeechProgress(line, head.startedAt, head.seconds, head.complete)
+        }
+        if (now == speech) return
+        speech = now
+        events.onSpeech(now)
+    }
+
+    // endregion
 
     /**
      * Microphone audio (16 kHz 16-bit mono) captured while listening. Logs the

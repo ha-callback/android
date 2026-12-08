@@ -23,12 +23,17 @@ class FakePlayback : CallPlayback {
     val streams = mutableListOf<FakeStream>()
     val tones = mutableListOf<Tone>()
     var stops = 0
+    var buzzes = 0
 
     override fun beginStream(rate: Int, channels: Int) = FakeStream(rate, channels).also { streams += it }
 
     override fun playTone(tone: Tone, done: () -> Unit) {
         tones += tone
         done()
+    }
+
+    override fun buzz() {
+        buzzes++
     }
 
     override fun stopPlayback() {
@@ -44,6 +49,10 @@ class FakeCall(private val onLineAudio: (Int, RecordedAudio) -> Unit = { _, _ ->
     val ends = mutableListOf<Pair<Boolean, Boolean>>()
     val urls = mutableListOf<Pair<String, Int>>()
     val logs = mutableListOf<String>()
+    val activities = mutableListOf<AssistantActivity>()
+    val speeches = mutableListOf<SpeechProgress?>()
+    /** The protocol's clock, in milliseconds; tests move it on. */
+    var now = 0L
 
     val protocol = CallProtocol(
         playback = playback,
@@ -62,9 +71,24 @@ class FakeCall(private val onLineAudio: (Int, RecordedAudio) -> Unit = { _, _ ->
             }
 
             override fun onLineAudio(index: Int, audio: RecordedAudio) = onLineAudio.invoke(index, audio)
+
+            override fun onActivity(activity: AssistantActivity) {
+                activities += activity
+            }
+
+            override fun onSpeech(progress: SpeechProgress?) {
+                speeches += progress
+            }
         },
         log = { logs += it },
+        clock = { now },
     )
+
+    /** What Home Assistant is doing now, as last reported. */
+    val activity get() = activities.lastOrNull() ?: AssistantActivity.IDLE
+
+    /** The read-out progress now, as last reported. */
+    val speech get() = speeches.lastOrNull()
 
     fun receive(json: String) = protocol.handle(json)
 

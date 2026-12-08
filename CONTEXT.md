@@ -126,12 +126,21 @@ call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
         CallProtocol (messages; pairs audio with transcript lines like iOS:
         each clip is an assistant line, each listen..stop_listening window a
         user line, whichever comes first waits, a window with no transcript is
-        dropped at the next listen), CallAudio (streamed playback, mic), Tone,
+        dropped at the next listen; also reports AssistantActivity — listening,
+        speaking (clips and play_url, not tones; speaking wins) or idle — and
+        SpeechProgress for the line being read out, both ported from iOS
+        CallSession), CallAudio (streamed playback, mic; pads anything shorter
+        than the AudioTrack buffer with silence, because a streaming track
+        doesn't start until its buffer is full and Samsung never played the
+        130 ms listening beep; buzz() vibrates with the beep), Tone,
         Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
 ui/     RootScreen (login, permissions), LoginModel (address prompt, http
-        warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab (swipe left to delete a call)
-        (list, call detail), SettingsTab, DebugScreen, CallFormat, CallScreen,
+        warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab
+        (list, swipe left to delete a call, call detail), SettingsTab,
+        DebugScreen, CallFormat, CallScreen (same layout as iOS InCallView:
+        dark, timer, listening/speaking, your lines on the right, read-out
+        bar; CallActivity draws behind the system bars),
         AppViewModel, Theme
 ```
 
@@ -175,7 +184,11 @@ The user asked for feature parity with the iOS app, in phases:
    status with Retry, permissions, sign out (asks first, clears Calls); the
    bug button opens Debug (view, share the log). All app logging goes
    through `DebugLog`.
-4. In-call screen: transcript, listening/speaking, progress bar, mute, speaker.
+4. **In-call screen (done, 2026-12-09).** Matches iOS InCallView: timer,
+   listening/speaking, transcript with your lines on the right, read-out
+   progress bar, mute, speaker, hang up. Still missing next to iOS: the call
+   details card (call_info is ignored), QR login, crash reporting, the
+   microphone row in Settings.
 5. **Call history (done, 2026-12-08; on the emulator with a demo call, not
    yet with a real call).** Encrypted history and line audio as on iOS (see
    `call/` above). Settings: "Show calls in call log" (Android 11+, default

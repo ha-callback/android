@@ -37,6 +37,11 @@ data class CallUiState(
     val transcript: List<Line> = emptyList(),
     val muted: Boolean = false,
     val speaker: Boolean = false,
+    /** When the call connected ([android.os.SystemClock.uptimeMillis]), for the timer. */
+    val connectedAt: Long? = null,
+    val activity: AssistantActivity = AssistantActivity.IDLE,
+    /** The line being read out, for its progress bar. */
+    val speech: SpeechProgress? = null,
 ) {
     enum class Phase { RINGING, CONNECTING, ACTIVE }
     data class Line(val role: String, val text: String)
@@ -308,8 +313,18 @@ object CallManager {
 
         override fun onLineAudio(index: Int, audio: RecordedAudio) = history.addAudio(call.callId, index, audio)
 
+        override fun onActivity(activity: AssistantActivity) {
+            _state.update { it?.copy(activity = activity) }
+        }
+
+        override fun onSpeech(progress: SpeechProgress?) {
+            _state.update { it?.copy(speech = progress) }
+        }
+
         override fun onConnected() {
-            _state.update { it?.copy(phase = CallUiState.Phase.ACTIVE) }
+            _state.update {
+                it?.copy(phase = CallUiState.Phase.ACTIVE, connectedAt = it.connectedAt ?: android.os.SystemClock.uptimeMillis())
+            }
             call.telecom?.let { scope.launch { it.setActive() } }
         }
     }

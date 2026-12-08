@@ -10,6 +10,9 @@ Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
   registered with Android Telecom through `androidx.core:core-telecom`, so
   Bluetooth headsets, cars and watches can answer and hang up, and other calls are
   handled correctly.
+- **Call screen**: laid out like the iOS app's, with a timer, whether Home
+  Assistant is listening or speaking, what's been said, and a bar under the
+  line being read out. When it's your turn the phone beeps and vibrates.
 - **Audio**: `VOICE_COMMUNICATION` microphone with echo cancellation and noise
   suppression, 16 kHz mono PCM both ways over the call WebSocket. Earpiece by
   default, with a speaker toggle.

@@ -64,6 +64,20 @@ class CallProtocolMicrophoneTest {
     }
 
     @Test
+    fun listenVibrates() {
+        val call = FakeCall()
+        call.receive("""{"type":"listen"}""")
+        assertEquals(1, call.playback.buzzes)
+    }
+
+    @Test
+    fun listenWithoutToneDoesNotVibrate() {
+        val call = FakeCall()
+        call.receive("""{"type":"listen","tone":false}""")
+        assertEquals(0, call.playback.buzzes)
+    }
+
+    @Test
     fun listenBeepIsNotReportedPlayed() {
         val call = FakeCall()
         call.receive("""{"type":"listen"}""")

@@ -13,7 +13,12 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
+import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import com.example.hacallback.debug.DebugLog
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -125,6 +130,28 @@ class CallAudio(private val context: Context) : CallPlayback {
         generation++
     }
 
+    override fun buzz() {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) return
+        val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+        } else {
+            VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Communication usage, so "touch feedback" being off doesn't silence it.
+                vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_COMMUNICATION_REQUEST))
+            } else {
+                @Suppress("DEPRECATION") vibrator.vibrate(effect, voiceAttributes())
+            }
+        }.onFailure { DebugLog.log("audio", "could not vibrate", it) }
+    }
+
     /** Clip audio as it arrives from Home Assistant; played in order with everything else. */
     private class Stream(val rate: Int, val channels: Int, val gen: Int) : PlaybackStream {
         val chunks = LinkedBlockingQueue<ByteArray>()
@@ -184,6 +211,13 @@ class CallAudio(private val context: Context) : CallPlayback {
                 frames += offset / frameBytes
                 if (interrupted) break
                 if (stream.ended && stream.chunks.isEmpty()) break
+            }
+            if (!interrupted) {
+                // A streaming track only starts once its buffer is full, so a
+                // sound shorter than the buffer (the listening beep) would
+                // never be heard. Pad it with silence.
+                val missing = track.bufferSizeInFrames - frames
+                if (missing > 0) track.write(ByteArray((missing * frameBytes).toInt()), 0, (missing * frameBytes).toInt())
             }
             if (!interrupted) {
                 // Wait until the last sample has actually been heard.

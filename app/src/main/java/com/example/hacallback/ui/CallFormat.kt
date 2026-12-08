@@ -15,6 +15,12 @@ object CallFormat {
         }
     }
 
+    /** The call screen's timer, as on iOS: "0:07", "12:34", "75:02". */
+    fun elapsed(millis: Long): String {
+        val seconds = maxOf(0, millis / 1000)
+        return "%d:%02d".format(seconds / 60, seconds % 60)
+    }
+
     /** e.g. "Audio saved for 3 lines · 120 KB". */
     fun savedAudio(lines: Int, bytes: Int): String =
         "Audio saved for $lines ${if (lines == 1) "line" else "lines"} · ${size(bytes)}"

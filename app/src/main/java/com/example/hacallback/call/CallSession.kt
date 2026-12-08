@@ -41,6 +41,8 @@ class CallSession(
         fun onConnected()
         /** The audio of transcript line [index] of this call. */
         fun onLineAudio(index: Int, audio: RecordedAudio)
+        fun onActivity(activity: AssistantActivity)
+        fun onSpeech(progress: SpeechProgress?)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -71,6 +73,8 @@ class CallSession(
             }
             override fun onPlayUrl(url: String, id: Int) = playUrl(url, id)
             override fun onLineAudio(index: Int, audio: RecordedAudio) = listener.onLineAudio(index, audio)
+            override fun onActivity(activity: AssistantActivity) = listener.onActivity(activity)
+            override fun onSpeech(progress: SpeechProgress?) = listener.onSpeech(progress)
         },
         log = ::log,
     )
@@ -233,10 +237,10 @@ class CallSession(
                         }
                     }
                 }
-                audio.playFile(file) { protocol.played(id) }
+                audio.playFile(file) { protocol.urlPlayed(id) }
             } catch (e: Exception) {
                 log("could not play $path: ${e.message}")
-                protocol.played(id)
+                protocol.urlPlayed(id)
             }
         }
     }
