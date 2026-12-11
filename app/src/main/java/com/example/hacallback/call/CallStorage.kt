@@ -182,7 +182,8 @@ internal fun CallRecord.Companion.fromJson(json: JSONObject): CallRecord {
 }
 
 /** The same keys as Home Assistant's `call_info` message, so one parser reads both. */
-internal fun CallInfo.toJson(): JSONObject = JSONObject().put("trigger", trigger).apply {
+internal fun CallInfo.toJson(): JSONObject = JSONObject().put("trigger", trigger)
+    .putOpt("home", home).putOpt("subject", subject).apply {
     assistant?.let { a ->
         put(
             "assistant",
@@ -210,7 +211,7 @@ fun CallInfo.Companion.fromJson(json: JSONObject): CallInfo? {
             )
         }
     }
-    return CallInfo(trigger, assistant)
+    return CallInfo(trigger, assistant, home = json.text("home"), subject = json.text("subject"))
 }
 
 internal fun CallRecord.Companion.listToJson(records: List<CallRecord>): String =

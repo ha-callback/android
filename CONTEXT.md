@@ -94,7 +94,7 @@ Firebase: push (FCM), crash reports (Crashlytics), Analytics (no advertising
 ID: the AD_ID and ad-services permissions are removed in the manifest),
 Performance (perf plugin 2.0.2) and Remote Config (`status/RemoteFlags.kt`
 -> `status/ServiceStatus.kt`: `relay_outage` shows a dialog on launch, a
-badge on the Home tab and a banner on Home; real-time updates). Settings >
+badge on the Homes tab and a banner above the list of homes; real-time updates). Settings >
 Debug > "Test crash reporting" crashes on purpose. `app/google-services.json`
 in git is a placeholder (package `com.example.hacallback`, `YOUR_API_KEY`);
 the user's real one sits on top locally with `git update-index
@@ -115,7 +115,17 @@ the user's Samsung (2026-12-08).
 CallbackApp, MainActivity, CallActivity (lock-screen call UI)
 auth/   HaClient (register, relay), LoginApi (token exchange, QR pairing, server
         check), ServerAddress (https-then-http candidates, find), OAuthRequest
-        (PKCE), Registration (status text, Retry), TokenStore, Http
+        (PKCE), Registration (status text, Retry), HomeStore (the homes this
+        phone is signed in to, encrypted in prefs under "homes"; a single
+        "session" from before homes is moved into the first home), Http.
+        Each Home has the HA session, Home Assistant's instance id (`homeId`,
+        pushes carry it as `home_id`), its name, this phone's name and entity
+        id there, and the user signed in as. Every HaClient call names its
+        home (local id); HaClient.findHome picks an incoming call's home by
+        `home_id`, the only home, or by asking each home (`hasCall`: a plain
+        GET of the call's socket, 404 = not this home) for pushes from relays
+        that drop `home_id`. CallManager keeps that lookup as a Deferred, so
+        the call rings at once and connects once its home is known.
 debug/  DebugLog (rolling log: logcat + files/callback-debug.log; shared from
         Settings > Debug through a FileProvider), DebugLogBuffer (testable core),
         FullLogging (transcripts are logged as their length unless "Full
@@ -144,8 +154,16 @@ call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
         Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
 ui/     RootScreen (login, permissions), LoginModel (address prompt, http
-        warning), SignedInScreen (tabs and pushed screens), HomeTab, CallsTab
-        (list, swipe left to delete a call, call detail), SettingsTab,
+        warning), SignedInScreen (Call, Calls and Homes tabs and pushed
+        screens), CallTab (a menu to pick the home to call, remembered in
+        prefs as selected_home_id, then "Call home"), CallsTab
+        (list, swipe left to delete a call, call detail), HomesTab (outage
+        banner, list of homes, "+" opens LoginScreen in a bottom sheet that
+        closes once a home is added, gear -> AppSettingsScreen: call log,
+        call audio, permissions, Debug), HomeDetailScreen (name and entity
+        ID saved on keyboard Done via PATCH /api/callback/devices/{id};
+        server, connection, signed in as, status + Retry; sign out of that
+        home),
         DebugScreen, CallFormat, CallScreen (same layout as iOS InCallView:
         dark, timer, listening/speaking, your lines on the right, read-out
         bar; CallActivity draws behind the system bars),

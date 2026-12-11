@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -40,21 +47,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
+import com.example.hacallback.auth.Home
 import com.example.hacallback.call.CallManager
 import com.example.hacallback.status.ServiceStatus
 
 private val Red = Color(0xFFE53935)
 
-/** The Home tab: one big button to call Home Assistant (or hang up). */
+/** The Call tab: pick a home, then one big button to call it (or hang up). */
 @Composable
-fun HomeTab(modifier: Modifier = Modifier) {
+fun CallTab(model: AppViewModel, modifier: Modifier = Modifier) {
     val call by CallManager.state.collectAsStateWithLifecycle()
     val error by CallManager.callError.collectAsStateWithLifecycle()
-    val outage by ServiceStatus.shared.relayOutage.collectAsStateWithLifecycle()
+    val homes by model.homes.collectAsStateWithLifecycle()
+    val selectedId by model.selectedHomeId.collectAsStateWithLifecycle()
+    val home = model.selectedHome(homes, selectedId)
     val onCall = call != null
     // Home Assistant needs to hear you, so ask for the microphone first.
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) CallManager.callHome()
+        if (it) home?.let(CallManager::callHome)
     }
 
     Scaffold(modifier) { padding ->
@@ -69,12 +79,13 @@ fun HomeTab(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
             ) {
-                if (outage) OutageBanner()
+                HomePicker(homes, home, enabled = !onCall, onPick = { model.selectHome(it.id) })
                 Button(
                     onClick = {
                         when {
                             onCall -> CallManager.hangUp()
-                            CallManager.microphoneAllowed -> CallManager.callHome()
+                            home == null -> {}
+                            CallManager.microphoneAllowed -> CallManager.callHome(home)
                             else -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
@@ -121,14 +132,47 @@ fun HomeTab(modifier: Modifier = Modifier) {
     }
 }
 
+/** Which home to call: a menu with several homes; the choice is remembered. */
+@Composable
+private fun HomePicker(homes: List<Home>, selected: Home?, enabled: Boolean, onPick: (Home) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    if (homes.size <= 1) {
+        selected?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.mdi_home), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        return
+    }
+    Box {
+        TextButton(onClick = { expanded = true }, enabled = enabled) {
+            Icon(painterResource(R.drawable.mdi_home), contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(selected?.title ?: "Pick a home", style = MaterialTheme.typography.titleMedium)
+            Icon(painterResource(R.drawable.mdi_menu_down), contentDescription = "Pick a home")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            homes.forEach { home ->
+                DropdownMenuItem(
+                    text = { Text(home.title) },
+                    onClick = {
+                        onPick(home)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 private val Orange = Color(0xFFFB8C00)
 
-/** The relay outage message, at the top of Home. */
+/** The relay outage message, above the list of homes. */
 @Composable
-private fun OutageBanner() {
+internal fun OutageBanner(modifier: Modifier = Modifier) {
     Row(
-        Modifier
-            .widthIn(max = 360.dp)
+        modifier
             .fillMaxWidth()
             .background(Orange.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
             .padding(16.dp),

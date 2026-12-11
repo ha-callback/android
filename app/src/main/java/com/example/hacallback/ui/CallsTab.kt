@@ -180,6 +180,8 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
 @Composable
 private fun CallRow(call: CallRecord, live: Boolean, onClick: () -> Unit) {
     val summary = listOfNotNull(
+        // The call's subject ("Question"), if Home Assistant sent one.
+        call.info?.subject,
         call.durationMillis?.let(CallFormat::duration),
         call.lines.firstOrNull()?.text ?: "Nothing was said.",
     ).joinToString(" · ")

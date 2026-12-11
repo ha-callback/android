@@ -71,8 +71,8 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 @Composable
 fun RootScreen(model: AppViewModel) {
-    val session by model.session.collectAsStateWithLifecycle()
-    if (session == null) LoginScreen(model) else SignedInScreen(model)
+    val homes by model.homes.collectAsStateWithLifecycle()
+    if (homes.isEmpty()) LoginScreen(model) else SignedInScreen(model)
     OutageDialog()
 }
 
@@ -92,7 +92,7 @@ private fun OutageDialog(status: ServiceStatus = ServiceStatus.shared) {
 
 /** Same as the iOS app: scan the pairing QR code, or log in on Home Assistant's own page. */
 @Composable
-private fun LoginScreen(model: AppViewModel) {
+internal fun LoginScreen(model: AppViewModel) {
     val context = LocalContext.current
     val login = model.login
     val scope = rememberCoroutineScope()

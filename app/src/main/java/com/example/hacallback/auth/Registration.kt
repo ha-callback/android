@@ -10,6 +10,12 @@ data class Registration(
     val relayError: String? = null,
     /** Firebase is set up in this build and gave a push token. */
     val hasPushToken: Boolean = false,
+    /** Home Assistant's instance id (integration 0.17+). */
+    val homeId: String? = null,
+    /** The home's name (integration 0.17+). */
+    val homeName: String? = null,
+    /** Who this phone is signed in as (integration 0.17+). */
+    val userName: String? = null,
 )
 
 /** What Settings shows, and whether to offer Retry. */

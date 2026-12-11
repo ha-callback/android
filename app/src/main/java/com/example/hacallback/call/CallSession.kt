@@ -32,6 +32,8 @@ import org.json.JSONObject
 class CallSession(
     context: Context,
     val callId: String,
+    /** The local id of the home this call is with; may wait while an incoming call finds its home. */
+    private val homeId: suspend () -> String,
     private val listener: Listener,
 ) {
     interface Listener {
@@ -89,7 +91,7 @@ class CallSession(
         connecting = true
         scope.launch {
             try {
-                val request = HaClient.callSocketRequest(callId)
+                val request = HaClient.callSocketRequest(homeId(), callId)
                 if (!finished) socket = Http.client.newWebSocket(request, SocketListener())
             } catch (e: Exception) {
                 DebugLog.log("call", "could not connect", e)
@@ -230,7 +232,7 @@ class CallSession(
     private fun playUrl(path: String, id: Int) {
         scope.launch {
             try {
-                val (url, token) = HaClient.resolve(path)
+                val (url, token) = HaClient.resolve(homeId(), path)
                 val file = withContext(Dispatchers.IO) {
                     val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
                     Http.client.newCall(request).execute().use { response ->

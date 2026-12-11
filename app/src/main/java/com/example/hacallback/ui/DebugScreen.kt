@@ -139,14 +139,15 @@ private fun LinkRow(icon: Int, text: String, onClick: () -> Unit) {
 
 /** Writes the log to a file and opens the share sheet. */
 private fun shareLog(context: Context, model: AppViewModel) {
-    val session = model.session.value
+    val homes = model.homes.value
     val header = mapOf(
         "App" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         "Device" to "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
-        "Server" to (session?.baseUrl?.let(ServerAddress::host) ?: "signed out"),
-        "Entity" to (model.registration.value.entityId ?: "none"),
-        "Status" to model.registration.value.text,
-    )
+        "Homes" to if (homes.isEmpty()) "none" else "${homes.size}",
+    ) + homes.mapIndexed { index, home ->
+        "Home ${index + 1}" to "${ServerAddress.host(home.session.baseUrl)}: ${model.status(home).text}; " +
+            "entity ${home.entityId ?: "none"}"
+    }
     val dir = File(context.cacheDir, "debug").apply { mkdirs() }
     val file = File(dir, "Callback debug log.txt").apply { writeText(DebugLog.export(header)) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

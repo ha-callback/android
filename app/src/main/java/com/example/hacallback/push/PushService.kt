@@ -1,7 +1,7 @@
 package com.example.hacallback.push
 
 import com.example.hacallback.auth.HaClient
-import com.example.hacallback.auth.TokenStore
+import com.example.hacallback.auth.HomeStore
 import com.example.hacallback.call.CallManager
 import com.example.hacallback.debug.DebugLog
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -21,15 +21,18 @@ class PushService : FirebaseMessagingService() {
         CallManager.incoming(
             callId = data.getValue("call_id"),
             caller = data["caller"] ?: "Home Assistant",
+            subject = data["subject"]?.ifEmpty { null },
+            pushHomeId = data["home_id"]?.ifEmpty { null },
             ringTimeoutSeconds = data["ring_timeout"]?.toIntOrNull() ?: 30,
         )
     }
 
     override fun onNewToken(token: String) {
-        if (TokenStore.session.value == null) return
         scope.launch {
-            runCatching { HaClient.register(applicationContext, token) }
-                .onFailure { DebugLog.log("push", "re-registering with the new token failed", it) }
+            for (home in HomeStore.homes.value) {
+                runCatching { HaClient.register(applicationContext, home.id, token) }
+                    .onFailure { DebugLog.log("push", "re-registering with the new token failed", it) }
+            }
         }
     }
 }

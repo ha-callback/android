@@ -62,11 +62,11 @@ object Notifications {
 
     /** Ringing: full-screen call UI on the lock screen, heads-up otherwise. */
     @SuppressLint("MissingPermission")
-    fun showIncoming(context: Context, caller: String, ringTimeoutMs: Long) {
+    fun showIncoming(context: Context, caller: String, subject: String?, ringTimeoutMs: Long) {
         val notification = NotificationCompat.Builder(context, CHANNEL_INCOMING)
             .setSmallIcon(R.drawable.ic_call)
             .setContentTitle(caller)
-            .setContentText("Incoming call")
+            .setContentText(subject ?: "Incoming call")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

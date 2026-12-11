@@ -16,14 +16,19 @@ import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import com.example.hacallback.CallActivity
-import com.example.hacallback.auth.TokenStore
+import com.example.hacallback.auth.Home
+import com.example.hacallback.auth.HomeStore
+import com.example.hacallback.auth.SignedOutException
 import com.example.hacallback.auth.HaClient
 import com.example.hacallback.debug.DebugLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,8 +37,11 @@ import kotlinx.coroutines.launch
 
 /** What the call screen shows. */
 data class CallUiState(
+    /** The home's name. */
     val caller: String,
     val phase: Phase,
+    /** What the call is about, e.g. "Question". */
+    val subject: String? = null,
     val transcript: List<Line> = emptyList(),
     val muted: Boolean = false,
     val speaker: Boolean = false,
@@ -72,7 +80,13 @@ object CallManager {
 
     private var current: Call? = null
 
-    private class Call(val callId: String, val caller: String) {
+    /** [home]: the local id of the home the call is with, once known (null: none has it). */
+    private class Call(
+        val callId: String,
+        val caller: String,
+        var subject: String?,
+        val home: Deferred<String?>,
+    ) {
         lateinit var session: CallSession
         var telecom: CallControlScope? = null
         var telecomJob: Job? = null
@@ -84,7 +98,7 @@ object CallManager {
 
     fun init(context: Context) {
         app = context.applicationContext
-        settings = PrefsCallSettings(TokenStore.prefs)
+        settings = PrefsCallSettings(HomeStore.prefs)
         val sealer = AesGcmSealer { AesGcmSealer.keystoreKey() }
         history = CallHistory(
             store = FileCallHistoryStore(java.io.File(app.filesDir, "call-history.sealed"), sealer),
@@ -126,23 +140,31 @@ object CallManager {
 
     // region Incoming
 
-    fun incoming(callId: String, caller: String, ringTimeoutSeconds: Int) = scope.launch {
+    fun incoming(
+        callId: String,
+        caller: String,
+        subject: String?,
+        pushHomeId: String?,
+        ringTimeoutSeconds: Int,
+    ) = scope.launch {
+        // Which home is calling is worked out while it rings.
+        val home = scope.async { HaClient.findHome(pushHomeId, callId) }
         if (current != null) {
-            HaClient.decline(callId, "busy")
+            home.await()?.let { HaClient.decline(it, callId, "busy") }
             return@launch
         }
-        val call = Call(callId, caller)
+        val call = Call(callId, caller, subject, home)
         current = call
-        call.session = CallSession(app, callId, sessionListener(call))
+        call.session = CallSession(app, callId, homeIdOf(call), sessionListener(call))
         history.start(callId, caller)
         clips.stop()
-        _state.value = CallUiState(caller, CallUiState.Phase.RINGING)
+        _state.value = CallUiState(caller, CallUiState.Phase.RINGING, subject = subject)
 
         // Connect while ringing so Home Assistant can stop the ringing if
         // another phone answers first.
         call.session.connect()
         val ringMs = ringTimeoutSeconds * 1000L
-        Notifications.showIncoming(app, caller, ringMs)
+        Notifications.showIncoming(app, caller, subject, ringMs)
         call.ringJob = scope.launch {
             delay(ringMs)
             if (!call.answered) finish(call, "missed", notifyServer = true)
@@ -153,7 +175,7 @@ object CallManager {
     private suspend fun addToTelecom(call: Call, outgoing: Boolean = false) {
         val manager = callsManager ?: return
         val attributes = CallAttributesCompat(
-            call.caller,
+            CallDisplay.name(call.caller, call.subject),
             Uri.fromParts("hacallback", call.caller, null), // shown in the call log
             if (outgoing) CallAttributesCompat.DIRECTION_OUTGOING else CallAttributesCompat.DIRECTION_INCOMING,
             CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
@@ -187,20 +209,20 @@ object CallManager {
     // region Outgoing
 
     /** "Call home": Home Assistant's assistant, until either side hangs up. */
-    fun callHome() = scope.launch {
+    fun callHome(home: Home) = scope.launch {
         if (current != null) return@launch
-        DebugLog.log("telecom", "Call home: starting outgoing call")
+        DebugLog.log("telecom", "Call home: starting outgoing call to ${home.title}")
         val callId = try {
-            HaClient.startCall()
+            HaClient.startCall(home.id)
         } catch (e: Exception) {
             DebugLog.log("telecom", "outgoing call failed", e)
-            callError.value = "Couldn't call Home Assistant: ${e.message ?: e}"
+            callError.value = "Couldn't call ${home.title}: ${e.message ?: e}"
             return@launch
         }
         if (current != null) return@launch
-        val call = Call(callId, "Home Assistant")
+        val call = Call(callId, home.title, subject = null, home = CompletableDeferred(home.id))
         current = call
-        call.session = CallSession(app, callId, sessionListener(call))
+        call.session = CallSession(app, callId, homeIdOf(call), sessionListener(call))
         history.start(callId, call.caller, outgoing = true)
         clips.stop()
         _state.value = CallUiState(call.caller, CallUiState.Phase.CONNECTING)
@@ -303,6 +325,10 @@ object CallManager {
 
     // region Ending
 
+    private fun homeIdOf(call: Call): suspend () -> String = {
+        call.home.await() ?: throw SignedOutException()
+    }
+
     private fun sessionListener(call: Call) = object : CallSession.Listener {
         override fun onRemoteEnd(reason: String) = finish(call, reason, notifyServer = false)
 
@@ -317,7 +343,14 @@ object CallManager {
             _state.update { it?.copy(activity = activity) }
         }
 
-        override fun onCallInfo(info: CallInfo) = history.setInfo(call.callId, info)
+        override fun onCallInfo(info: CallInfo) {
+            history.setInfo(call.callId, info)
+            // An older relay drops the subject from the push; show it now.
+            if (call.subject == null && info.subject != null) {
+                call.subject = info.subject
+                if (current === call) _state.update { it?.copy(subject = info.subject) }
+            }
+        }
 
         override fun onSpeech(progress: SpeechProgress?) {
             _state.update { it?.copy(speech = progress) }
@@ -355,7 +388,7 @@ object CallManager {
                     val serverReason = if (reason == "missed") "missed" else "declined"
                     call.session.decline(serverReason)
                     // Also over HTTP, in case the socket isn't connected.
-                    scope.launch { HaClient.decline(call.callId, serverReason) }
+                    scope.launch { call.home.await()?.let { HaClient.decline(it, call.callId, serverReason) } }
                 }
                 else -> call.session.hangUp()
             }

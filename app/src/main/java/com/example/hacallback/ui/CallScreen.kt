@@ -129,6 +129,9 @@ private fun Header(state: CallUiState, modifier: Modifier) {
             color = Color.White,
             textAlign = TextAlign.Center,
         )
+        state.subject?.let { subject ->
+            Text(subject, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.8f))
+        }
         Text(
             status(state),
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),

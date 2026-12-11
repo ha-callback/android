@@ -42,10 +42,19 @@ data class CallRecord(
 }
 
 /** Sent by Home Assistant when a call connects (`call_info`), as on iOS. */
+/** How a call is named while it rings: "Sunny Villa · Question". */
+object CallDisplay {
+    fun name(caller: String, subject: String?): String = if (subject.isNullOrEmpty()) caller else "$caller · $subject"
+}
+
 data class CallInfo(
     /** The action that placed the call, e.g. "callback.ask_question", "test_call" or "app" (this phone called). */
     val trigger: String,
     val assistant: Assistant? = null,
+    /** The home's name (integration 0.17+). */
+    val home: String? = null,
+    /** What the call is about, e.g. "Question" (integration 0.17+; not for calls from this phone). */
+    val subject: String? = null,
 ) {
     data class Assistant(
         val name: String,
