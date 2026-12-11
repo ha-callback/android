@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import com.example.hacallback.R
+import com.example.hacallback.status.ServiceStatus
 import kotlinx.coroutines.launch
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -72,6 +73,21 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 fun RootScreen(model: AppViewModel) {
     val session by model.session.collectAsStateWithLifecycle()
     if (session == null) LoginScreen(model) else SignedInScreen(model)
+    OutageDialog()
+}
+
+/** "Calls may not ring": on launch while Remote Config's relay_outage is on. */
+@Composable
+private fun OutageDialog(status: ServiceStatus = ServiceStatus.shared) {
+    val show by status.showOutageAlert.collectAsStateWithLifecycle()
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { status.showOutageAlert.value = false },
+            title = { Text(ServiceStatus.OUTAGE_TITLE) },
+            text = { Text(ServiceStatus.OUTAGE_MESSAGE) },
+            confirmButton = { TextButton(onClick = { status.showOutageAlert.value = false }) { Text("OK") } },
+        )
+    }
 }
 
 /** Same as the iOS app: scan the pairing QR code, or log in on Home Assistant's own page. */

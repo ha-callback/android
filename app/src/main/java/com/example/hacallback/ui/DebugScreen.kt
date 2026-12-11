@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,7 +95,35 @@ fun DebugScreen(model: AppViewModel, push: (Route) -> Unit, back: () -> Unit, mo
                     fullUntil = DebugLog.fullLogging.until
                 }
             }
+            CrashTestSection()
         }
+    }
+}
+
+/** "Test crash reporting": crashes the app on purpose, to check reports reach Firebase Crashlytics. */
+@Composable
+private fun CrashTestSection() {
+    var confirming by remember { mutableStateOf(false) }
+    Section(
+        "Crash reporting",
+        footer = if (BuildConfig.FIREBASE) {
+            "Reports are sent the next time the app opens and show in Firebase Crashlytics within a few minutes."
+        } else {
+            "Crash reporting is off in this build: it has no Firebase config."
+        },
+    ) {
+        LinkRow(R.drawable.mdi_bug, "Test crash reporting") { if (BuildConfig.FIREBASE) confirming = true }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Crash Callback now?") },
+            text = { Text("The app closes. Open it again to send the report.") },
+            confirmButton = {
+                TextButton(onClick = { throw RuntimeException("Test crash from Settings > Debug") }) { Text("Crash") }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        )
     }
 }
 

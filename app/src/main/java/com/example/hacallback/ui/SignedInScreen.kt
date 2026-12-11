@@ -2,6 +2,8 @@ package com.example.hacallback.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -16,7 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
+import com.example.hacallback.status.ServiceStatus
 
 /** The three tabs, as on iOS. */
 enum class Tab(val title: String, val icon: Int) {
@@ -41,6 +45,7 @@ fun SignedInScreen(model: AppViewModel) {
     val push: (Route) -> Unit = { stack.add(it) }
     val back: () -> Unit = { stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.isNotEmpty(), onBack = back)
+    val outage by ServiceStatus.shared.relayOutage.collectAsStateWithLifecycle()
 
     Scaffold(
         bottomBar = {
@@ -49,7 +54,11 @@ fun SignedInScreen(model: AppViewModel) {
                     NavigationBarItem(
                         selected = t == tab,
                         onClick = { if (t == tab) stacks.getValue(t).clear() else tab = t },
-                        icon = { Icon(painterResource(t.icon), contentDescription = null) },
+                        icon = {
+                            BadgedBox(badge = { if (t == Tab.HOME && outage) Badge { Text("!") } }) {
+                                Icon(painterResource(t.icon), contentDescription = null)
+                            }
+                        },
                         label = { Text(t.title) },
                     )
                 }

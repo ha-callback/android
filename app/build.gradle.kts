@@ -6,15 +6,17 @@ plugins {
 
 import java.util.Properties
 
-// Firebase config: push (FCM) and crash reports (Crashlytics). The repo has a
-// placeholder google-services.json; put your own from the Firebase console
-// over it (see README). With the placeholder the app builds and signs in, but
-// can't receive calls, and crash reporting stays off.
+// Firebase config: push (FCM), crash reports (Crashlytics), Analytics (active
+// users, crash-free stats), Performance and Remote Config (relay_outage). The
+// repo has a placeholder google-services.json; put your own from the Firebase
+// console over it (see README). With the placeholder the app builds and signs
+// in, but can't receive calls, and the rest stays off.
 val firebaseConfig = file("google-services.json")
 val hasFirebase = firebaseConfig.exists() && !firebaseConfig.readText().contains("YOUR_API_KEY")
 if (firebaseConfig.exists()) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
     apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+    apply(plugin = libs.plugins.firebase.perf.get().pluginId)
 }
 
 // Your own application id goes in local.properties (not committed), e.g.
@@ -36,8 +38,9 @@ android {
         versionName = "0.1.0"
         // Your deployed push relay (relay/ in this repo).
         buildConfigField("String", "RELAY_URL", "\"https://relay.example.com\"")
-        // Crash reports only with a real Firebase config.
-        manifestPlaceholders["crashlyticsEnabled"] = hasFirebase.toString()
+        // Crash reports, analytics and performance only with a real Firebase config.
+        manifestPlaceholders["firebaseEnabled"] = hasFirebase.toString()
+        buildConfigField("boolean", "FIREBASE", hasFirebase.toString())
     }
 
     buildTypes {
@@ -87,6 +90,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.config)
+    implementation(libs.firebase.perf)
     implementation(libs.play.services.code.scanner)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

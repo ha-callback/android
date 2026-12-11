@@ -90,12 +90,18 @@ is 8.x: Gradle 9.6 removed an internal API it uses. Moving to AGP 9 lifts
 that, and clears the "multi-string notation" deprecation warnings (from
 AGP, not our scripts) before Gradle 10.
 
-Firebase: push (FCM) and crash reports (Crashlytics). `app/google-services.json`
+Firebase: push (FCM), crash reports (Crashlytics), Analytics (no advertising
+ID: the AD_ID and ad-services permissions are removed in the manifest),
+Performance (perf plugin 2.0.2) and Remote Config (`status/RemoteFlags.kt`
+-> `status/ServiceStatus.kt`: `relay_outage` shows a dialog on launch, a
+badge on the Home tab and a banner on Home; real-time updates). Settings >
+Debug > "Test crash reporting" crashes on purpose. `app/google-services.json`
 in git is a placeholder (package `com.example.hacallback`, `YOUR_API_KEY`);
 the user's real one sits on top locally with `git update-index
---skip-worktree`, so never stage it. With the placeholder, Crashlytics
-collection and the release mapping upload are off (`hasFirebase` in
-`app/build.gradle.kts`). The application id comes from `applicationId` in
+--skip-worktree`, so never stage it. With the placeholder, Crashlytics,
+Analytics and Performance collection, Remote Config and the release mapping
+upload are off (`hasFirebase` in `app/build.gradle.kts`, also
+`BuildConfig.FIREBASE`). The application id comes from `applicationId` in
 `local.properties` (the user's is `com.sushant.ha_callback`), defaulting to
 `com.example.hacallback`; the namespace stays `com.example.hacallback`.
 
@@ -194,8 +200,8 @@ The user asked for feature parity with the iOS app, in phases:
    listening/speaking, transcript with your lines on the right, read-out
    progress bar, mute, speaker, hang up. The call detail screen has iOS's
    audio card and call details card (`call_info`, saved encrypted with the
-   call as `CallRecord.info`). Still missing next to iOS: QR login, crash
-   reporting, the microphone row in Settings.
+   call as `CallRecord.info`). Still missing next to iOS: QR login, the
+   microphone row in Settings.
 5. **Call history (done, 2026-12-08; on the emulator with a demo call, not
    yet with a real call).** Encrypted history and line audio as on iOS (see
    `call/` above). Settings: "Show calls in call log" (Android 11+, default

@@ -53,8 +53,17 @@ Implements the integration's protocol spec (`spec/openapi.yaml` and
    ```
 
    With the placeholder the app builds and signs in, but can't receive calls,
-   and crash reporting (Firebase Crashlytics) stays off. Release builds
-   upload their R8 mapping to Crashlytics.
+   and Firebase Crashlytics, Analytics (active users, crash-free stats;
+   without the advertising ID), Performance and Remote Config stay off.
+   Release builds upload their R8 mapping to Crashlytics. To check crash
+   reports end to end, use Settings > Debug > Test crash reporting, then
+   open the app again.
+
+   Remote Config parameters:
+
+   | Key | Type | Effect |
+   | --- | --- | --- |
+   | `relay_outage` | Boolean | `true`: a dialog when the app opens ("Calls may not ring"), a badge on the Home tab and the same message at the top of Home. Open apps pick up changes within seconds. |
 3. Build:
 
 ```bash

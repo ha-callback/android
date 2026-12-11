@@ -3,7 +3,9 @@ package com.example.hacallback.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
 import com.example.hacallback.call.CallManager
+import com.example.hacallback.status.ServiceStatus
 
 private val Red = Color(0xFFE53935)
 
@@ -46,6 +50,7 @@ private val Red = Color(0xFFE53935)
 fun HomeTab(modifier: Modifier = Modifier) {
     val call by CallManager.state.collectAsStateWithLifecycle()
     val error by CallManager.callError.collectAsStateWithLifecycle()
+    val outage by ServiceStatus.shared.relayOutage.collectAsStateWithLifecycle()
     val onCall = call != null
     // Home Assistant needs to hear you, so ask for the microphone first.
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -64,6 +69,7 @@ fun HomeTab(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
             ) {
+                if (outage) OutageBanner()
                 Button(
                     onClick = {
                         when {
@@ -112,5 +118,26 @@ fun HomeTab(modifier: Modifier = Modifier) {
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { CallManager.callError.value = null }) { Text("OK") } },
         )
+    }
+}
+
+private val Orange = Color(0xFFFB8C00)
+
+/** The relay outage message, at the top of Home. */
+@Composable
+private fun OutageBanner() {
+    Row(
+        Modifier
+            .widthIn(max = 360.dp)
+            .fillMaxWidth()
+            .background(Orange.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(painterResource(R.drawable.mdi_alert), contentDescription = null, tint = Orange)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(ServiceStatus.OUTAGE_TITLE, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(ServiceStatus.OUTAGE_MESSAGE, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
