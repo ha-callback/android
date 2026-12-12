@@ -11,8 +11,6 @@ okhttp = "5.1.0"
 firebaseBom = "34.7.0"
 googleServices = "4.4.4"
 crashlyticsPlugin = "3.0.8"
-perfPlugin = "2.0.2"
-codeScanner = "16.1.0"
 fragment = "1.8.9"
 browser = "1.9.0"
 junit = "4.13.2"
@@ -38,10 +36,8 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-config = { module = "com.google.firebase:firebase-config" }
-firebase-perf = { module = "com.google.firebase:firebase-perf" }
 # Pinned: an older transitive version breaks registerForActivityResult.
 androidx-fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
-play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
 junit = { module = "junit:junit", version.ref = "junit" }
 # Android's org.json is a stub in JVM unit tests; use the real one there.
 org-json = { module = "org.json:json", version.ref = "orgJson" }
@@ -52,4 +48,3 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlyticsPlugin" }
-firebase-perf = { id = "com.google.firebase.firebase-perf", version.ref = "perfPlugin" }

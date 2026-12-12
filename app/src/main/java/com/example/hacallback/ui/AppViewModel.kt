@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Signing in to homes (Home Assistant's login page or QR pairing), and each home's registration. */
+/** Signing in to homes (Home Assistant's login page), and each home's registration. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The homes this phone is signed in to, in the order they were added. */
     val homes: StateFlow<List<Home>> = HomeStore.homes
@@ -47,7 +47,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         log = { DebugLog.log("login", it) },
     )
 
-    /** Exchanging the sign-in code or pairing code for tokens. */
+    /** Exchanging the sign-in code for tokens. */
     val finishingSignIn = MutableStateFlow(false)
 
     private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -89,13 +89,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val code = request.code(link)
         HomeStore.prefs.edit().remove(PREF_PENDING_LOGIN).apply()
         LoginApi.exchange(code, request)
-    }
-
-    /** hacallback://pair?url=...&code=... from the QR code. */
-    fun pair(link: String) = finishSignIn {
-        val (url, code) = LoginApi.parsePairingLink(link)
-            ?: throw IllegalArgumentException("That isn't a Callback pairing code.")
-        LoginApi.pair(url, code)
     }
 
     private fun finishSignIn(block: suspend () -> HaSession) = viewModelScope.launch {

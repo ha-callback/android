@@ -56,11 +56,11 @@ The protocol is specified in the integration repo: `spec/openapi.yaml` (HTTP)
 and `spec/asyncapi.yaml` (WebSocket). `tests/test_spec_contract.py` checks the
 code against them. Keep the spec, the integration and both apps in step.
 
-Sign-in, two ways: **OAuth** with Home Assistant's own login page (IndieAuth
+Sign-in: **OAuth** with Home Assistant's own login page (IndieAuth
 `client_id` = the Home Assistant origin + `/`, `redirect_uri` =
 `<origin>/api/callback/oauth/redirect`, which forwards to
-`hacallback://auth-callback`, PKCE S256), or **QR pairing** from the
-integration.
+`hacallback://auth-callback`, PKCE S256). QR pairing was removed (integration
+0.18, both apps).
 
 ### Working conventions
 
@@ -92,14 +92,14 @@ AGP, not our scripts) before Gradle 10.
 
 Firebase: push (FCM), crash reports (Crashlytics), Analytics (no advertising
 ID: the AD_ID and ad-services permissions are removed in the manifest),
-Performance (perf plugin 2.0.2) and Remote Config (`status/RemoteFlags.kt`
+no Performance Monitoring, and Remote Config (`status/RemoteFlags.kt`
 -> `status/ServiceStatus.kt`: `relay_outage` shows a dialog on launch, a
 badge on the Homes tab and a banner above the list of homes; real-time updates). Settings >
 Debug > "Test crash reporting" crashes on purpose. `app/google-services.json`
 in git is a placeholder (package `com.example.hacallback`, `YOUR_API_KEY`);
 the user's real one sits on top locally with `git update-index
 --skip-worktree`, so never stage it. With the placeholder, Crashlytics,
-Analytics and Performance collection, Remote Config and the release mapping
+Analytics collection, Remote Config and the release mapping
 upload are off (`hasFirebase` in `app/build.gradle.kts`, also
 `BuildConfig.FIREBASE`). The application id comes from `applicationId` in
 `local.properties` (the user's is `com.sushant.ha_callback`), defaulting to
@@ -113,7 +113,7 @@ the user's Samsung (2026-12-08).
 
 ```
 CallbackApp, MainActivity, CallActivity (lock-screen call UI)
-auth/   HaClient (register, relay), LoginApi (token exchange, QR pairing, server
+auth/   HaClient (register, relay), LoginApi (token exchange, server
         check), ServerAddress (https-then-http candidates, find), OAuthRequest
         (PKCE), Registration (status text, Retry), HomeStore (the homes this
         phone is signed in to, encrypted in prefs under "homes"; a single
@@ -218,8 +218,8 @@ The user asked for feature parity with the iOS app, in phases:
    listening/speaking, transcript with your lines on the right, read-out
    progress bar, mute, speaker, hang up. The call detail screen has iOS's
    audio card and call details card (`call_info`, saved encrypted with the
-   call as `CallRecord.info`). Still missing next to iOS: QR login, the
-   microphone row in Settings.
+   call as `CallRecord.info`). Still missing next to iOS: the microphone
+   row in Settings.
 5. **Call history (done, 2026-12-08; on the emulator with a demo call, not
    yet with a real call).** Encrypted history and line audio as on iOS (see
    `call/` above). Settings: "Show calls in call log" (Android 11+, default

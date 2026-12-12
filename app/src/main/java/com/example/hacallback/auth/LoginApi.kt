@@ -4,8 +4,8 @@ import android.net.Uri
 import org.json.JSONObject
 
 /**
- * Home Assistant's sign-in endpoints: the login page (see OAuthRequest), QR
- * pairing with the Callback integration, token refresh and revoke.
+ * Home Assistant's sign-in endpoints: the login page (see OAuthRequest),
+ * token refresh and revoke.
  */
 object LoginApi {
     fun clientId(baseUrl: String) = ServerAddress.clientId(baseUrl)
@@ -52,25 +52,6 @@ object LoginApi {
             form = mapOf("grant_type" to "refresh_token", "refresh_token" to s.refreshToken, "client_id" to s.clientId),
         )
         return session(result, s.baseUrl, s.clientId, s.refreshToken)
-    }
-
-    /** Redeem a one-time code from the "Pairing QR code" image in Home Assistant. */
-    suspend fun pair(baseUrl: String, code: String): HaSession {
-        val client = clientId(baseUrl)
-        val result = Http.send(
-            "$baseUrl/api/callback/pair",
-            json = JSONObject().put("code", code).put("client_id", client),
-        )
-        return session(result, baseUrl, client, null)
-    }
-
-    /** Parse hacallback://pair?url=...&code=... into (baseUrl, code). */
-    fun parsePairingLink(link: String): Pair<String, String>? {
-        val uri = Uri.parse(link)
-        if (uri.scheme != "hacallback" || uri.host != "pair") return null
-        val url = uri.getQueryParameter("url")?.let(::normalize) ?: return null
-        val code = uri.getQueryParameter("code") ?: return null
-        return url to code
     }
 
     suspend fun revoke(s: HaSession) {

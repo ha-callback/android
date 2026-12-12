@@ -15,7 +15,7 @@ object ServerAddress {
         return listOf("https://", "http://").mapNotNull { normalize(it + t) }
     }
 
-    /** An http(s) base URL without a trailing slash, or null. Defaults to http (pairing links). */
+    /** An http(s) base URL without a trailing slash, or null. Defaults to http. */
     fun normalize(text: String): String? {
         var t = text.trim()
         if (!t.contains("://")) t = "http://$t"

@@ -7,7 +7,7 @@ plugins {
 import java.util.Properties
 
 // Firebase config: push (FCM), crash reports (Crashlytics), Analytics (active
-// users, crash-free stats), Performance and Remote Config (relay_outage). The
+// users, crash-free stats) and Remote Config (relay_outage). The
 // repo has a placeholder google-services.json; put your own from the Firebase
 // console over it (see README). With the placeholder the app builds and signs
 // in, but can't receive calls, and the rest stays off.
@@ -16,7 +16,6 @@ val hasFirebase = firebaseConfig.exists() && !firebaseConfig.readText().contains
 if (firebaseConfig.exists()) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
     apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
-    apply(plugin = libs.plugins.firebase.perf.get().pluginId)
 }
 
 // Your own application id goes in local.properties (not committed), e.g.
@@ -38,7 +37,7 @@ android {
         versionName = "0.1.0"
         // Your deployed push relay (relay/ in this repo).
         buildConfigField("String", "RELAY_URL", "\"https://relay.example.com\"")
-        // Crash reports, analytics and performance only with a real Firebase config.
+        // Crash reports and analytics only with a real Firebase config.
         manifestPlaceholders["firebaseEnabled"] = hasFirebase.toString()
         buildConfigField("boolean", "FIREBASE", hasFirebase.toString())
     }
@@ -92,8 +91,6 @@ dependencies {
     implementation(libs.firebase.crashlytics)
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.config)
-    implementation(libs.firebase.perf)
-    implementation(libs.play.services.code.scanner)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }

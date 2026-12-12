@@ -16,10 +16,8 @@ Kotlin, Jetpack Compose and Material 3. Android 9 (API 28) or newer.
 - **Audio**: `VOICE_COMMUNICATION` microphone with echo cancellation and noise
   suppression, 16 kHz mono PCM both ways over the call WebSocket. Earpiece by
   default, with a speaker toggle.
-- **Sign-in**: Home Assistant username and password (with two-factor), or the
-  pairing QR code via Google's code scanner (no camera permission needed), or
-  the pairing link from Home Assistant's notification. The session is stored
-  encrypted with an Android Keystore key.
+- **Sign-in**: Home Assistant's own login page (with two-factor). The session
+  is stored encrypted with an Android Keystore key.
 - Connects to Home Assistant while ringing, so the ringing stops ("answered
   elsewhere") when another device answers first.
 - **Debug log**: what's said on calls isn't logged, only how long each line
@@ -54,7 +52,7 @@ Implements the integration's protocol spec (`spec/openapi.yaml` and
 
    With the placeholder the app builds and signs in, but can't receive calls,
    and Firebase Crashlytics, Analytics (active users, crash-free stats;
-   without the advertising ID), Performance and Remote Config stay off.
+   without the advertising ID) and Remote Config stay off.
    Release builds upload their R8 mapping to Crashlytics. To check crash
    reports end to end, use Settings > Debug > Test crash reporting, then
    open the app again.

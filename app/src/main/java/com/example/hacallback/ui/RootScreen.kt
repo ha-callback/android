@@ -65,9 +65,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.example.hacallback.R
 import com.example.hacallback.status.ServiceStatus
 import kotlinx.coroutines.launch
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 @Composable
 fun RootScreen(model: AppViewModel) {
@@ -90,7 +87,7 @@ private fun OutageDialog(status: ServiceStatus = ServiceStatus.shared) {
     }
 }
 
-/** Same as the iOS app: scan the pairing QR code, or log in on Home Assistant's own page. */
+/** Same as the iOS app: log in on Home Assistant's own page. Also shown to add a home. */
 @Composable
 internal fun LoginScreen(model: AppViewModel) {
     val context = LocalContext.current
@@ -133,24 +130,14 @@ internal fun LoginScreen(model: AppViewModel) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.weight(1f))
-            Button(onClick = { scanQr(context, model) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                ButtonLabel(R.drawable.mdi_qrcode_scan, "Scan QR code", busy = finishing)
-            }
-            Spacer(Modifier.height(12.dp))
-            FilledTonalButton(
+            Button(
                 onClick = model::logInWithHomeAssistant,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                ButtonLabel(R.drawable.mdi_account_key, "Log in with Home Assistant", busy = signingIn)
+                ButtonLabel(R.drawable.mdi_account_key, "Log in with Home Assistant", busy = signingIn || finishing)
             }
             Spacer(Modifier.height(16.dp))
-            Text(
-                "To get a QR code, open the Callback device in Home Assistant and press \"New pairing code\".",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 
@@ -224,14 +211,6 @@ private fun LoginDialogs(login: LoginModel, signIn: () -> Unit) {
             confirmButton = { TextButton(onClick = { login.error.value = null }) { Text("OK") } },
         )
     }
-}
-
-/** Google's code scanner: no camera permission or camera code needed. */
-private fun scanQr(context: Context, model: AppViewModel) {
-    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-    GmsBarcodeScanning.getClient(context, options).startScan()
-        .addOnSuccessListener { barcode -> barcode.rawValue?.let(model::pair) }
-        .addOnFailureListener { model.login.error.value = "Scanner unavailable: ${it.message}" }
 }
 
 /** The three things that must be allowed for calls to ring and work. */

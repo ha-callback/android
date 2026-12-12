@@ -32,15 +32,11 @@ class MainActivity : ComponentActivity() {
         model.register()
     }
 
-    /**
-     * hacallback://auth-callback?... back from Home Assistant's login page, or a
-     * pairing QR code scanned with the camera app: hacallback://pair?...
-     */
+    /** hacallback://auth-callback?... back from Home Assistant's login page. */
     private fun handleLink(intent: Intent?) {
         val link = intent?.data?.toString() ?: return
         when {
             link.startsWith(OAuthRequest.CALLBACK) -> model.completeLogin(link)
-            link.startsWith("hacallback://pair") -> model.pair(link)
         }
         intent.data = null // Don't handle it again when the activity is recreated.
     }

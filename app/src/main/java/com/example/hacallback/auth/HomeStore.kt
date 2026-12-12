@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What we keep after signing in (password or QR): a normal HA refresh token. */
+/** What we keep after logging in: a normal HA refresh token. */
 data class HaSession(
     val baseUrl: String,
     val clientId: String,
