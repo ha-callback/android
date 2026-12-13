@@ -106,4 +106,22 @@ class CallProtocolMicrophoneTest {
         call.protocol.heard(pcm(CallProtocol.LEVEL_EVERY_BYTES / 2, 16384))
         assertFalse(call.logs.any { it.startsWith("microphone level") })
     }
+
+    @Test
+    fun exactSilenceIsCalledOut() {
+        val call = FakeCall()
+        call.receive("""{"type":"listen"}""")
+        call.protocol.heard(pcm(CallProtocol.LEVEL_EVERY_BYTES / 4, 16384))
+        call.protocol.heard(pcm(CallProtocol.LEVEL_EVERY_BYTES / 4, 0))
+        assertTrue(call.logs.contains("microphone level 50%, 50% exact silence"))
+    }
+
+    @Test
+    fun aFewZeroSamplesAreNotCalledOut() {
+        val call = FakeCall()
+        call.receive("""{"type":"listen"}""")
+        call.protocol.heard(pcm(CallProtocol.LEVEL_EVERY_BYTES / 2 - 100, 16384))
+        call.protocol.heard(pcm(100, 0))
+        assertTrue(call.logs.contains("microphone level 50%"))
+    }
 }

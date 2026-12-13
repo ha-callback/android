@@ -10,9 +10,11 @@ import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationAttributes
@@ -26,15 +28,24 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 
 /**
  * Microphone capture and speaker playback for one call.
  *
- * Capture uses the VOICE_COMMUNICATION source (echo cancellation and noise
- * suppression on most phones) at what Home Assistant's speech-to-text expects:
- * 16 kHz, 16-bit, mono PCM. Playback is a queue of items played in order:
+ * Capture uses the VOICE_COMMUNICATION source at what Home Assistant's
+ * speech-to-text expects: 16 kHz, 16-bit, mono PCM. That source already gets
+ * the phone's call processing (echo cancellation, and on most phones noise
+ * suppression and gain). We make sure echo cancellation is on, for barge-in,
+ * but don't add Android's NoiseSuppressor on top: suppressing twice gates
+ * the audio to silence between words and clips their starts and ends, which
+ * speech-to-text handles worse than background noise. The mic thread runs
+ * at audio priority with a 1 s buffer, so a busy phone doesn't drop audio.
+ * Android call audio is often faint, so [MicrophoneGain] boosts speech (up
+ * to +12 dB, never clipping) before it's sent. Playback is a queue of items played in order:
  * clips stream as their audio arrives (16-bit PCM at any rate), tones and
  * downloaded files; each reports completion on the main thread.
  * [stopPlayback] (barge-in) cuts the current item off and drops the rest.
@@ -57,7 +68,7 @@ class CallAudio(private val context: Context) : CallPlayback {
         val minBuffer = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = AudioRecord(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE,
-            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(minBuffer, 6400),
+            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(minBuffer, CAPTURE_BUFFER_BYTES),
         )
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             rec.release()
@@ -66,18 +77,38 @@ class CallAudio(private val context: Context) : CallPlayback {
         if (AcousticEchoCanceler.isAvailable()) {
             AcousticEchoCanceler.create(rec.audioSessionId)?.let { it.enabled = true; effects += it }
         }
-        if (NoiseSuppressor.isAvailable()) {
-            NoiseSuppressor.create(rec.audioSessionId)?.let { it.enabled = true; effects += it }
-        }
+        DebugLog.log(
+            "audio",
+            "microphone: voice communication, $RATE Hz, buffer ${rec.bufferSizeInFrames * 1000 / RATE} ms; " +
+                "echo canceller ${if (effects.isEmpty()) "unavailable" else "on"}; " +
+                "phone has noise suppressor ${NoiseSuppressor.isAvailable()}, gain control ${AutomaticGainControl.isAvailable()}",
+        )
         record = rec
         rec.startRecording()
         running = true
         stopped = false
         micThread = thread(name = "ha-callback-mic") {
-            val buffer = ByteArray(640) // 20 ms
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            val gaps = MicrophoneGaps(RATE * 2, SystemClock::elapsedRealtime)
+            val gain = MicrophoneGain()
+            var loggedDb = 0
+            val buffer = ByteArray(FRAME_BYTES)
             while (running) {
                 val n = rec.read(buffer, 0, buffer.size)
-                if (n > 0) onCapture(buffer.copyOf(n))
+                if (n > 0) {
+                    gaps.read(n)?.let { DebugLog.log("audio", "microphone dropped about $it ms of audio so far") }
+                    val pcm = buffer.copyOf(n)
+                    gain.process(pcm)
+                    val db = (20 * kotlin.math.log10(gain.gain)).roundToInt()
+                    if (abs(db - loggedDb) >= 2) {
+                        loggedDb = db
+                        DebugLog.log("audio", "microphone boost now +$db dB")
+                    }
+                    onCapture(pcm)
+                } else if (n < 0) {
+                    DebugLog.log("audio", "microphone read failed: $n")
+                    break
+                }
             }
         }
     }
@@ -276,6 +307,10 @@ class CallAudio(private val context: Context) : CallPlayback {
 
     companion object {
         const val RATE = 16000
+        /** 20 ms of 16 kHz 16-bit mono: what each read hands on. */
+        private const val FRAME_BYTES = RATE * 2 / 50
+        /** 1 s, so a mic thread held up by a busy phone catches up instead of losing audio. */
+        private const val CAPTURE_BUFFER_BYTES = RATE * 2
         /** A clip that gets no audio for this long is given up on. */
         private const val STALL_MS = 30_000L
     }

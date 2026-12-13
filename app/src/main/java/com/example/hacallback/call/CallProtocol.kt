@@ -111,6 +111,7 @@ class CallProtocol(
     // Microphone level, logged every 2 s while listening (a dead mic shows as "silent").
     private var levelPeak = 0
     private var levelBytes = 0
+    private var levelZeros = 0
 
     /** Whether microphone audio should go to Home Assistant now. */
     fun shouldSendMicrophone(muted: Boolean) = !muted && (listening || streamMic)
@@ -163,7 +164,7 @@ class CallProtocol(
                     playback.playTone(Tone.LISTEN) {}
                     playback.buzz()
                 }
-                synchronized(this) { levelPeak = 0; levelBytes = 0; heardAudio = RecordedAudio(16000, 1) }
+                synchronized(this) { levelPeak = 0; levelBytes = 0; levelZeros = 0; heardAudio = RecordedAudio(16000, 1) }
                 audioWaitingForLine.remove("user")
                 listening = true
                 updateActivity()
@@ -328,28 +329,47 @@ class CallProtocol(
     fun heard(pcm: ByteArray, length: Int = pcm.size) {
         if (!listening) return
         var peak = 0
+        var zeros = 0
         var i = 0
         while (i + 1 < length) {
             val sample = (pcm[i].toInt() and 0xff) or (pcm[i + 1].toInt() shl 8)
             val level = kotlin.math.abs(sample.toShort().toInt())
             if (level > peak) peak = level
+            if (level == 0) zeros++
             i += 2
         }
         val report = synchronized(this) {
             heardAudio?.append(pcm, length)
             levelPeak = maxOf(levelPeak, peak)
             levelBytes += length
+            levelZeros += zeros
             if (levelBytes < LEVEL_EVERY_BYTES) return
-            val percent = levelPeak * 100 / Short.MAX_VALUE
+            val report = levelReport(levelPeak, levelZeros, levelBytes / 2)
             levelPeak = 0
             levelBytes = 0
-            percent
+            levelZeros = 0
+            report
         }
-        log(if (report == 0) "microphone level 0% (silent)" else "microphone level $report%")
+        log(report)
+    }
+
+    /**
+     * The peak, and how much was exact digital silence: a real microphone
+     * never gives a run of zero samples, so a large share means the phone's
+     * call processing (noise suppression) is gating the audio between words.
+     */
+    private fun levelReport(peak: Int, zeros: Int, samples: Int): String {
+        val percent = peak * 100 / Short.MAX_VALUE
+        if (percent == 0) return "microphone level 0% (silent)"
+        val silence = if (samples > 0) zeros * 100 / samples else 0
+        return if (silence < MIN_SILENCE_PERCENT) "microphone level $percent%"
+        else "microphone level $percent%, $silence% exact silence"
     }
 
     companion object {
         /** 2 seconds of 16 kHz 16-bit mono. */
         const val LEVEL_EVERY_BYTES = 16000 * 2 * 2
+        /** Below this share of zero samples the level log doesn't mention silence (zero crossings land on 0 now and then). */
+        const val MIN_SILENCE_PERCENT = 5
     }
 }
