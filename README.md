@@ -39,7 +39,8 @@ Implements the integration's protocol spec (`spec/openapi.yaml` and
 
 ## Build
 
-1. Put your application id in `local.properties` (not committed), e.g.
+1. The application id is `com.sushant.ha_callback`. For your own build, put
+   yours in `local.properties` (not committed), e.g.
    `applicationId=com.yourname.callback`, and set `RELAY_URL` (your deployed
    relay) in `app/build.gradle.kts`.
 2. Firebase console → add an Android app with that package name → download

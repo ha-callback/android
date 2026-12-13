@@ -18,7 +18,8 @@ if (firebaseConfig.exists()) {
     apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
 }
 
-// Your own application id goes in local.properties (not committed), e.g.
+// Callback's application id is com.sushant.ha_callback. For your own build,
+// put yours in local.properties (not committed), e.g.
 // applicationId=com.yourname.callback. It must match google-services.json.
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use(::load)
@@ -30,7 +31,7 @@ android {
 
     defaultConfig {
         // Must match the package name registered in Firebase.
-        applicationId = localProperties.getProperty("applicationId") ?: "com.example.hacallback"
+        applicationId = localProperties.getProperty("applicationId") ?: "com.sushant.ha_callback"
         minSdk = 28 // Android 9; lock-screen call UI needs 27+
         targetSdk = 36
         versionCode = 1

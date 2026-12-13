@@ -23,8 +23,8 @@ The apps are distributed through the App Store and Google Play; the integration
 through Home Assistant's Marketplace (core 2026.12, the successor to HACS, which
 still reads `hacs.json` and the `hacs/default` catalog).
 
-Brand: "Callback for Home Assistant". URL scheme: `hacallback://`. Bundle and
-application id are still the placeholder `com.example.hacallback`.
+Brand: "Callback for Home Assistant". URL scheme: `hacallback://`. The
+application id is `com.sushant.ha_callback`.
 
 ### How a call works
 
@@ -76,7 +76,7 @@ Sign-in: **OAuth** with Home Assistant's own login page (IndieAuth
 ## This repo
 
 Kotlin and Jetpack Compose. minSdk 28, target/compileSdk 36. The application
-id is the placeholder `com.example.hacallback`.
+id is `com.sushant.ha_callback` (committed in `app/build.gradle.kts`).
 
 ```bash
 ./gradlew assembleDebug lintDebug testDebugUnitTest
@@ -101,9 +101,12 @@ the user's real one sits on top locally with `git update-index
 --skip-worktree`, so never stage it. With the placeholder, Crashlytics,
 Analytics collection, Remote Config and the release mapping
 upload are off (`hasFirebase` in `app/build.gradle.kts`, also
-`BuildConfig.FIREBASE`). The application id comes from `applicationId` in
-`local.properties` (the user's is `com.sushant.ha_callback`), defaulting to
-`com.example.hacallback`; the namespace stays `com.example.hacallback`.
+`BuildConfig.FIREBASE`). The application id is `com.sushant.ha_callback`; an `applicationId` in
+`local.properties` overrides it for someone else's build. The namespace (and
+the Kotlin packages) stay `com.example.hacallback`. The committed placeholder
+still says package `com.example.hacallback`, so a build with it and the default
+id (CI without the secret, e.g. forks) fails until its package_name is
+changed.
 
 Push, like iOS: when Home Assistant gives a `relay_url` the app registers
 with the relay (`push_url` + `relay_token`); otherwise it sends its raw
