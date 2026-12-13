@@ -34,7 +34,9 @@ android {
         applicationId = localProperties.getProperty("applicationId") ?: "com.sushant.ha_callback"
         minSdk = 28 // Android 9; lock-screen call UI needs 27+
         targetSdk = 36
-        versionCode = 1
+        // CI sets VERSION_CODE (.github/workflows/release.yml): every upload
+        // to Google Play needs a higher one.
+        versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 1
         versionName = "1.0.0"
         // Your deployed push relay (relay/ in this repo).
         buildConfigField("String", "RELAY_URL", "\"https://relay.example.com\"")
@@ -43,8 +45,25 @@ android {
         buildConfigField("boolean", "FIREBASE", hasFirebase.toString())
     }
 
+    // Release signing with the Google Play upload key, from the environment
+    // (CI writes the keystore from a secret; see .github/workflows/release.yml).
+    // Without these, release builds come out unsigned; sign them in Android
+    // Studio with Build > Generate Signed App Bundle instead.
+    val uploadKeystore = System.getenv("UPLOAD_KEYSTORE_FILE")
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (uploadKeystore != null) signingConfig = signingConfigs.getByName("upload")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Upload the R8 mapping so Crashlytics can read stack traces.

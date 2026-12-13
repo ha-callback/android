@@ -84,6 +84,20 @@ id is `com.sushant.ha_callback` (committed in `app/build.gradle.kts`).
 
 CI (`.github/workflows/build.yml`) runs that on JDK 21.
 
+Releases: `.github/workflows/release.yml` builds `bundleRelease` and uploads
+it to Google Play with `r0adkll/upload-google-play` (pinned to the v1.1.5
+commit), on a `v*` tag (Internal testing; the tag must match `versionName`)
+or by hand (internal, alpha or beta; completed or draft). Signing uses the
+upload key from the environment (`UPLOAD_KEYSTORE_FILE`, `_PASSWORD`,
+`UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD` in `app/build.gradle.kts`; CI
+writes the keystore from `UPLOAD_KEYSTORE_BASE64`); without them release
+builds are unsigned. Google holds the app signing key (Play App Signing).
+`versionCode` comes from `VERSION_CODE` (CI: 100 + run number; hand
+uploads stay below 100), default 1. Release notes:
+`distribution/whatsnew/whatsnew-en-GB`. Setup of the service account and
+secrets: `docs/play-console-guide.md`. The Firebase step of both workflows
+is `scripts/ci_firebase_config.sh` (`--require` for releases).
+
 Gradle is 9.5.1 so it runs on Java 25 (Android Studio's bundled JBR is 25;
 Gradle 8.14 stops at 24). Don't go past 9.5 while the Android Gradle plugin
 is 8.x: Gradle 9.6 removed an internal API it uses. Moving to AGP 9 lifts
@@ -106,7 +120,7 @@ upload are off (`hasFirebase` in `app/build.gradle.kts`, also
 the Kotlin packages) stay `com.example.hacallback`. The committed placeholder
 still says package `com.example.hacallback`, so a build with it and the default
 id (CI without the secret, e.g. forks) fails until its package_name is
-changed. Android CI (`.github/workflows/build.yml`) writes the
+changed. Android CI (`scripts/ci_firebase_config.sh`, from both workflows) writes the
 real `app/google-services.json` from the repository secret
 `GOOGLE_SERVICES_JSON` (base64 of the file), checks it's JSON with
 package_name `com.sushant.ha_callback` and not the placeholder, and fails with

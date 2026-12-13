@@ -83,6 +83,14 @@ The home screen walks through these:
 - If calls don't ring on some brands (Xiaomi, Huawei, OnePlus...), set the
   app's battery usage to **Unrestricted**.
 
+## Releases
+
+Pushing a tag like `v1.0.1` builds a signed bundle and uploads it to Google
+Play's Internal testing track (`.github/workflows/release.yml`); Actions >
+Release to Google Play uploads to other testing tracks. It needs the upload
+key and a Play service account as repository secrets: see
+[docs/play-console-guide.md](docs/play-console-guide.md).
+
 ## Google Play checklist
 
 - **Full-screen intent**: declare the calling use case in Play Console
