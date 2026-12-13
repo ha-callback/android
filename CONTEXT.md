@@ -106,7 +106,12 @@ upload are off (`hasFirebase` in `app/build.gradle.kts`, also
 the Kotlin packages) stay `com.example.hacallback`. The committed placeholder
 still says package `com.example.hacallback`, so a build with it and the default
 id (CI without the secret, e.g. forks) fails until its package_name is
-changed.
+changed. Android CI (`.github/workflows/build.yml`) writes the
+real `app/google-services.json` from the repository secret
+`GOOGLE_SERVICES_JSON` (base64 of the file), checks it's JSON with
+package_name `com.sushant.ha_callback` and not the placeholder, and fails with
+a clear error otherwise. Set it with `base64 < app/google-services.json | gh
+secret set GOOGLE_SERVICES_JSON --repo ha-callback/android`.
 
 Push, like iOS: when Home Assistant gives a `relay_url` the app registers
 with the relay (`push_url` + `relay_token`); otherwise it sends its raw
