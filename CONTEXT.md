@@ -219,12 +219,12 @@ The user asked for feature parity with the iOS app, in phases:
    `hacallback://auth-callback` comes back to `MainActivity` →
    `AppViewModel.completeLogin`. The relay is the one Home Assistant gives
    (`relay_url` from `GET /api/callback/devices`), else
-   `BuildConfig.RELAY_URL`; https only, the `example.com` placeholder is
-   ignored. A relay that doesn't answer still adds the phone; the status
+   `BuildConfig.RELAY_URL`, which is empty (none) since 2026-12-16; https
+   only, and an `example.com` address is ignored. With no relay the phone
+   sends its FCM token and Home Assistant pushes itself (own Firebase key).
+   A relay that doesn't answer still adds the phone; the status
    says so in red with Retry, and a default-network callback registers
-   again when a network comes back. Known gap in the integration: it only
-   sends `relay_url` when it has no APNs key of its own, so with one,
-   Android falls back to the built-in relay.
+   again when a network comes back.
 3. **Screens (done; on the Samsung, tabs not screenshotted yet).** Home,
    Calls and Settings tabs like iOS, each with its own back stack
    (`SignedInScreen`). Home: a big green "Call home" button centred on the

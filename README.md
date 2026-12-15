@@ -41,8 +41,9 @@ Implements the integration's protocol spec (`spec/openapi.yaml` and
 
 1. The application id is `com.sushant.ha_callback`. For your own build, put
    yours in `local.properties` (not committed), e.g.
-   `applicationId=com.yourname.callback`, and set `RELAY_URL` (your deployed
-   relay) in `app/build.gradle.kts`.
+   `applicationId=com.yourname.callback`. The push relay comes from Home
+   Assistant (Callback > Reconfigure); `RELAY_URL` in `app/build.gradle.kts`
+   is only a fallback for when it sends none, empty by default.
 2. Firebase console → add an Android app with that package name → download
    `google-services.json` over the placeholder in `app/`, and keep it out of
    commits:

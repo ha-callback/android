@@ -38,8 +38,10 @@ android {
         // to Google Play needs a higher one.
         versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 1
         versionName = "1.0.0"
-        // Your deployed push relay (relay/ in this repo).
-        buildConfigField("String", "RELAY_URL", "\"https://relay.example.com\"")
+        // Home Assistant tells the app which push relay to use (or none, when
+        // it has its own Firebase key). This is only a fallback for when it
+        // doesn't say: empty = none.
+        buildConfigField("String", "RELAY_URL", "\"\"")
         // Crash reports and analytics only with a real Firebase config.
         manifestPlaceholders["firebaseEnabled"] = hasFirebase.toString()
         buildConfigField("boolean", "FIREBASE", hasFirebase.toString())
