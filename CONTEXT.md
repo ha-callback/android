@@ -186,7 +186,9 @@ ui/     RootScreen (login, permissions), LoginModel (address prompt, http
         closes once a home is added, gear -> AppSettingsScreen: call log,
         call audio, permissions, Debug), HomeDetailScreen (name and entity
         ID saved on keyboard Done via PATCH /api/callback/devices/{id};
-        server, connection, signed in as, status + Retry; sign out of that
+        server, connection, signed in as, status + Retry, push relay
+        (RegistrationStatus.relay: the relay host, or "None: Home Assistant
+        sends calls itself"; hidden until registered); sign out of that
         home),
         DebugScreen, CallFormat, CallScreen (same layout as iOS InCallView:
         dark, timer, listening/speaking, your lines on the right, read-out

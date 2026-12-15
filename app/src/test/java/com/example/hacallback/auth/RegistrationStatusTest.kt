@@ -42,6 +42,31 @@ class RegistrationStatusTest {
     }
 
     @Test
+    fun showsTheRelayInUse() {
+        assertEquals("relay.example.net", RegistrationStatus.of(registered()).relay)
+    }
+
+    @Test
+    fun showsTheRelayEvenWhenItDidNotAnswer() {
+        assertEquals("relay.example.net", RegistrationStatus.of(registered(relayError = "timeout")).relay)
+    }
+
+    @Test
+    fun saysWhenHomeAssistantSendsCallsItself() {
+        assertEquals(RegistrationStatus.NO_RELAY, RegistrationStatus.of(registered(relayHost = null)).relay)
+    }
+
+    @Test
+    fun showsNoRelayBeforeRegistering() {
+        assertEquals(null, RegistrationStatus.NOT_REGISTERED.relay)
+    }
+
+    @Test
+    fun showsNoRelayWhenRegistrationFailed() {
+        assertEquals(null, RegistrationStatus.of(IOException("network down")).relay)
+    }
+
+    @Test
     fun missingIntegrationAsksToInstallIt() {
         val status = RegistrationStatus.of(HttpException(404, "Not found"))
         assertEquals("Install the Callback integration in Home Assistant", status.text)

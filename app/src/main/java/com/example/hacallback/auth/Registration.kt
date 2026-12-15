@@ -19,9 +19,16 @@ data class Registration(
 )
 
 /** What Settings shows, and whether to offer Retry. */
-data class RegistrationStatus(val text: String, val failed: Boolean, val entityId: String? = null) {
+data class RegistrationStatus(
+    val text: String,
+    val failed: Boolean,
+    val entityId: String? = null,
+    /** What Homes shows as the push relay; null until registered. */
+    val relay: String? = null,
+) {
     companion object {
         val NOT_REGISTERED = RegistrationStatus("Not registered", failed = false)
+        const val NO_RELAY = "None: Home Assistant sends calls itself"
 
         fun of(result: Registration): RegistrationStatus {
             val text = when {
@@ -31,7 +38,12 @@ data class RegistrationStatus(val text: String, val failed: Boolean, val entityI
                         "(${result.relayHost ?: "unknown"}) didn't answer. ${result.relayError}"
                 else -> "Ready to receive calls"
             }
-            return RegistrationStatus(text, failed = result.relayError != null, entityId = result.entityId)
+            return RegistrationStatus(
+                text,
+                failed = result.relayError != null,
+                entityId = result.entityId,
+                relay = result.relayHost ?: NO_RELAY,
+            )
         }
 
         fun of(error: Exception): RegistrationStatus = when {

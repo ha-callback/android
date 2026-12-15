@@ -234,6 +234,7 @@ fun HomeDetailScreen(model: AppViewModel, homeId: String, back: () -> Unit, modi
                 Row("Status") {
                     Text(status.text, color = if (status.failed) MaterialTheme.colorScheme.error else Color.Unspecified)
                 }
+                status.relay?.let { relay -> Row("Push relay") { Text(relay) } }
                 if (status.failed) {
                     val busy = homeId in registering
                     OutlinedButton(onClick = { model.register(homeId) }, enabled = !busy) {
