@@ -37,7 +37,7 @@ android {
         // CI sets VERSION_CODE (.github/workflows/release.yml): every upload
         // to Google Play needs a higher one.
         versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 1
-        versionName = "1.1.0"
+        versionName = "1.1.1"
         // Home Assistant tells the app which push relay to use (or none, when
         // it has its own Firebase key). This is only a fallback for when it
         // doesn't say: empty = none.

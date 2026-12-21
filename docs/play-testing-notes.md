@@ -41,7 +41,7 @@ SETTING UP
 - Press "Log in with Home Assistant", enter your address and sign in on Home Assistant's own login page. Try two-factor codes if you use them.
 - Try an address without https://, and a local http:// address (you should be warned that it isn't encrypted).
 - The app asks for notifications, full-screen calls (Android 14+) and the microphone. Was each step clear?
-- Add a second home with + on the Homes tab, rename this phone in a home, and sign out of one home.
+- Add a second home with Add home on the Settings tab, rename this phone in a home, and sign out of one home.
 
 RINGING
 - Press the "Test call" button for your phone in Home Assistant, or run callback.announce from an automation.

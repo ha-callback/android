@@ -26,7 +26,7 @@ import com.example.hacallback.status.ServiceStatus
 enum class Tab(val title: String, val icon: Int) {
     CALL("Call", R.drawable.mdi_phone),
     CALLS("Calls", R.drawable.mdi_history),
-    HOMES("Homes", R.drawable.mdi_home),
+    SETTINGS("Settings", R.drawable.mdi_cog),
 }
 
 /** A screen pushed over a tab. */
@@ -34,12 +34,11 @@ sealed interface Route {
     data class Call(val id: String) : Route
     /** One home's settings, by local home id. */
     data class Home(val id: String) : Route
-    data object AppSettings : Route
     data object Debug : Route
     data object DebugLog : Route
 }
 
-/** Signed in: Call, Calls and Homes, each with its own stack of screens. */
+/** Signed in: Call, Calls and Settings, each with its own stack of screens. */
 @Composable
 fun SignedInScreen(model: AppViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.CALL) }
@@ -49,6 +48,7 @@ fun SignedInScreen(model: AppViewModel) {
     val back: () -> Unit = { stack.removeAt(stack.lastIndex) }
     BackHandler(enabled = stack.isNotEmpty(), onBack = back)
     val outage by ServiceStatus.shared.relayOutage.collectAsStateWithLifecycle()
+    val needsPermission = rememberCallsNeedPermission()
 
     Scaffold(
         bottomBar = {
@@ -58,7 +58,7 @@ fun SignedInScreen(model: AppViewModel) {
                         selected = t == tab,
                         onClick = { if (t == tab) stacks.getValue(t).clear() else tab = t },
                         icon = {
-                            BadgedBox(badge = { if (t == Tab.HOMES && outage) Badge { Text("!") } }) {
+                            BadgedBox(badge = { if (t == Tab.SETTINGS && (outage || needsPermission)) Badge { Text("!") } }) {
                                 Icon(painterResource(t.icon), contentDescription = null)
                             }
                         },
@@ -72,13 +72,12 @@ fun SignedInScreen(model: AppViewModel) {
         when (val route = stack.lastOrNull()) {
             is Route.Call -> CallDetailScreen(route.id, back, modifier)
             is Route.Home -> HomeDetailScreen(model, route.id, back, modifier)
-            Route.AppSettings -> AppSettingsScreen(push, back, modifier)
             Route.Debug -> DebugScreen(model, push, back, modifier)
             Route.DebugLog -> DebugLogScreen(back, modifier)
             null -> when (tab) {
                 Tab.CALL -> CallTab(model, modifier)
                 Tab.CALLS -> CallsTab(push, modifier)
-                Tab.HOMES -> HomesTab(model, push, modifier)
+                Tab.SETTINGS -> SettingsTab(model, push, modifier)
             }
         }
     }

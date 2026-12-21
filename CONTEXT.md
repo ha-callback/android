@@ -108,7 +108,7 @@ Firebase: push (FCM), crash reports (Crashlytics), Analytics (no advertising
 ID: the AD_ID and ad-services permissions are removed in the manifest),
 no Performance Monitoring, and Remote Config (`status/RemoteFlags.kt`
 -> `status/ServiceStatus.kt`: `relay_outage` shows a dialog on launch, a
-badge on the Homes tab and a banner above the list of homes; real-time updates). Settings >
+badge on the Settings tab and a banner at the top of it; real-time updates). Settings >
 Debug > "Test crash reporting" crashes on purpose. `app/google-services.json`
 in git is a placeholder (package `com.example.hacallback`, `YOUR_API_KEY`);
 the user's real one sits on top locally with `git update-index
@@ -177,14 +177,20 @@ call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
         audio), MicrophoneGaps (spots audio Android dropped), Tone,
         Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
-ui/     RootScreen (login, permissions), LoginModel (address prompt, http
-        warning), SignedInScreen (Call, Calls and Homes tabs and pushed
+ui/     RootScreen (login), LoginModel (address prompt, http
+        warning), SignedInScreen (Call, Calls and Settings tabs and pushed
         screens), CallTab (a menu to pick the home to call, remembered in
         prefs as selected_home_id, then "Call home"), CallsTab
-        (list, swipe left to delete a call, call detail), HomesTab (outage
-        banner, list of homes, "+" opens LoginScreen in a bottom sheet that
-        closes once a home is added, gear -> AppSettingsScreen: call log,
-        call audio, permissions, Debug), HomeDetailScreen (name and entity
+        (list, swipe left to delete a call, call detail), SettingsTab (outage
+        banner, Permissions, call log, call audio, Homes: the list of homes
+        with "Add home" under it, which opens LoginScreen in a bottom sheet
+        that closes once a home is added; then Debug), Permissions
+        (notifications, full-screen calls, microphone, unrestricted battery,
+        each on or off and re-checked on resume; Allow shows Android's
+        prompt, or opens the right settings page once Android won't ask
+        again; the Settings tab shows a "!" badge while notifications,
+        full-screen calls or the microphone are off, as it does for a relay
+        outage), HomeDetailScreen (name and entity
         ID saved on keyboard Done via PATCH /api/callback/devices/{id};
         server, connection, signed in as, status + Retry, push relay
         (RegistrationStatus.relay: the relay host, or "None: Home Assistant

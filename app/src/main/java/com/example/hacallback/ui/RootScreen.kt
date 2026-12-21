@@ -1,15 +1,6 @@
 package com.example.hacallback.ui
 
-import android.Manifest
-import android.app.NotificationManager
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,8 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.call.CallManager
 import androidx.browser.customtabs.CustomTabsIntent
@@ -210,48 +198,5 @@ private fun LoginDialogs(login: LoginModel, signIn: () -> Unit) {
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { login.error.value = null }) { Text("OK") } },
         )
-    }
-}
-
-/** The three things that must be allowed for calls to ring and work. */
-@Composable
-fun Permissions(context: Context) {
-    val granted = { permission: String ->
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    }
-    var mic by remember { mutableStateOf(granted(Manifest.permission.RECORD_AUDIO)) }
-    var notifications by remember {
-        mutableStateOf(Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS))
-    }
-    val fullScreen = Build.VERSION.SDK_INT < 34 ||
-        context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mic = it }
-    val notificationLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifications = it }
-
-    if (mic && notifications && fullScreen) return
-    Section(
-        "Allow these so calls can ring",
-        footer = "Some phones also stop apps in the background. If calls don't ring, set Callback's " +
-            "battery usage to \"Unrestricted\".",
-    ) {
-        if (!notifications && Build.VERSION.SDK_INT >= 33) {
-            Button(onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                Text("Allow notifications")
-            }
-        }
-        if (!fullScreen) {
-            Button(onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")),
-                )
-            }) { Text("Allow full-screen calls") }
-        }
-        if (!mic) {
-            Button(onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
-                Text("Allow microphone")
-            }
-        }
     }
 }

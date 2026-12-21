@@ -37,12 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hacallback.R
 import com.example.hacallback.auth.ServerAddress
@@ -59,13 +57,13 @@ import androidx.compose.foundation.clickable
 private val Orange = Color(0xFFFB8C00)
 
 /**
- * The Homes tab, like iOS: the homes this phone is signed in to. "+" adds one
- * (the same sign-in as the first time); a home opens its settings. The gear
- * opens settings for the app as a whole.
+ * The Settings tab: permissions, how calls are kept, the homes this phone is
+ * signed in to ("Add home" is the same sign-in as the first time; a home opens
+ * its own settings) and Debug.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomesTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier = Modifier) {
+fun SettingsTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier = Modifier) {
     val homes by model.homes.collectAsStateWithLifecycle()
     val statuses by model.statuses.collectAsStateWithLifecycle()
     val outage by ServiceStatus.shared.relayOutage.collectAsStateWithLifecycle()
@@ -76,24 +74,14 @@ fun HomesTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier = Mo
         if (homes.size > count) adding = false
         count = homes.size
     }
+    var showsInCallLog by remember { mutableStateOf(CallManager.settings.showsCallsInCallLog) }
+    var savesAudio by remember { mutableStateOf(CallManager.settings.savesCallAudio) }
+    val records by CallManager.history.records.collectAsStateWithLifecycle()
+    val savedAudioBytes = remember(records) { CallManager.history.totalAudioBytes }
 
     Scaffold(
         modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text("Homes") },
-                navigationIcon = {
-                    IconButton(onClick = { push(Route.AppSettings) }) {
-                        Icon(painterResource(R.drawable.mdi_cog), contentDescription = "Settings")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { adding = true }) {
-                        Icon(painterResource(R.drawable.mdi_plus), contentDescription = "Add home")
-                    }
-                },
-            )
-        },
+        topBar = { TopAppBar(title = { Text("Settings") }) },
     ) { padding ->
         Column(
             Modifier
@@ -103,13 +91,46 @@ fun HomesTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier = Mo
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (outage) OutageBanner(Modifier.padding(top = 8.dp))
+            PermissionsSection()
+
             Section(
                 null,
+                footer = if (CallManager.callLogSupported) {
+                    "With this on, calls with Home Assistant appear in the Phone app."
+                } else {
+                    "This phone's Phone app doesn't list calls from other apps."
+                },
+            ) {
+                if (CallManager.callLogSupported) {
+                    SwitchRow("Show calls in call log", showsInCallLog) {
+                        showsInCallLog = it
+                        CallManager.setShowsCallsInCallLog(it)
+                    }
+                } else {
+                    SwitchRow("Show calls in call log", checked = false, enabled = false, note = "Unsupported") {}
+                }
+            }
+
+            Section(
+                "Calls",
+                footer = "Keeps a recording of what's said on each call, encrypted and on this phone only, so you " +
+                    "can tap a line in Calls to hear it again. Recordings are deleted with their call.",
+            ) {
+                SwitchRow("Save call audio", savesAudio) {
+                    savesAudio = it
+                    CallManager.settings.savesCallAudio = it
+                }
+                if (savedAudioBytes > 0) {
+                    Row("Saved audio") { Text(CallFormat.size(savedAudioBytes)) }
+                }
+            }
+
+            Section(
+                "Homes",
                 footer = "Home Assistant calls this phone through any of these homes. Tap a home to change how " +
                     "this phone appears in it.",
             ) {
-                homes.forEachIndexed { index, home ->
-                    if (index > 0) HorizontalDivider()
+                homes.forEach { home ->
                     val status = statuses[home.id] ?: RegistrationStatus.NOT_REGISTERED
                     Column(
                         Modifier
@@ -128,6 +149,27 @@ fun HomesTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier = Mo
                             style = MaterialTheme.typography.bodySmall,
                             color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    HorizontalDivider()
+                }
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().clickable { adding = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(painterResource(R.drawable.mdi_plus), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Add home", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            Section(null) {
+                Column(Modifier.fillMaxWidth().clickable { push(Route.Debug) }) {
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.mdi_bug), contentDescription = null)
+                        Text("Debug")
                     }
                 }
             }
@@ -340,84 +382,6 @@ private fun TestCallButton(ringAt: Long?, enabled: Boolean, onClick: () -> Unit)
         Icon(painterResource(R.drawable.mdi_phone_incoming), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
         Text(if (left > 0) "Ringing in $left s" else "Ring me in $TEST_CALL_DELAY_SECONDS seconds")
-    }
-}
-
-/** Settings for the app as a whole, on every home: call log, call audio, permissions and Debug. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AppSettingsScreen(push: (Route) -> Unit, back: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var showsInCallLog by remember { mutableStateOf(CallManager.settings.showsCallsInCallLog) }
-    var savesAudio by remember { mutableStateOf(CallManager.settings.savesCallAudio) }
-    val records by CallManager.history.records.collectAsStateWithLifecycle()
-    val savedAudioBytes = remember(records) { CallManager.history.totalAudioBytes }
-
-    // Re-check permissions whenever we come back from Android's settings.
-    var refresh by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        refresh++
-        onPauseOrDispose { }
-    }
-
-    Scaffold(
-        modifier,
-        topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton(back) }) },
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Section(
-                null,
-                footer = if (CallManager.callLogSupported) {
-                    "With this on, calls with Home Assistant appear in the Phone app."
-                } else {
-                    "This phone's Phone app doesn't list calls from other apps."
-                },
-            ) {
-                if (CallManager.callLogSupported) {
-                    SwitchRow("Show calls in call log", showsInCallLog) {
-                        showsInCallLog = it
-                        CallManager.setShowsCallsInCallLog(it)
-                    }
-                } else {
-                    SwitchRow("Show calls in call log", checked = false, enabled = false, note = "Unsupported") {}
-                }
-            }
-
-            Section(
-                "Calls",
-                footer = "Keeps a recording of what's said on each call, encrypted and on this phone only, so you " +
-                    "can tap a line in Calls to hear it again. Recordings are deleted with their call.",
-            ) {
-                SwitchRow("Save call audio", savesAudio) {
-                    savesAudio = it
-                    CallManager.settings.savesCallAudio = it
-                }
-                if (savedAudioBytes > 0) {
-                    Row("Saved audio") { Text(CallFormat.size(savedAudioBytes)) }
-                }
-            }
-
-            androidx.compose.runtime.key(refresh) { Permissions(context) }
-
-            Section(null) {
-                Column(Modifier.fillMaxWidth().clickable { push(Route.Debug) }) {
-                    androidx.compose.foundation.layout.Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.mdi_bug), contentDescription = null)
-                        Text("Debug")
-                    }
-                }
-            }
-            Spacer(Modifier.size(16.dp))
-        }
     }
 }
 
