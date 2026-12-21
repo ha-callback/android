@@ -1,5 +1,5 @@
-New in 1.1.1: the third tab is now Settings. It shows which permissions calls need (notifications, full-screen calls, microphone, battery), each with an Allow button, and a badge when one is off. Your homes and Add home are in Settings too.
+New in 1.1.2: the bottom of the Settings tab shows the app's version and build number.
 
-Also new: "Ring me in 30 seconds" on a home's page asks Home Assistant for a test call.
+In 1.1.1: the third tab is now Settings, with the permissions calls need (each with an Allow button, and a badge when one is off), your homes and Add home.
 
 Problems? Send feedback with Settings > Debug > Share debug log attached.

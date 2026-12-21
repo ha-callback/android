@@ -184,7 +184,8 @@ ui/     RootScreen (login), LoginModel (address prompt, http
         (list, swipe left to delete a call, call detail), SettingsTab (outage
         banner, Permissions, call log, call audio, Homes: the list of homes
         with "Add home" under it, which opens LoginScreen in a bottom sheet
-        that closes once a home is added; then Debug), Permissions
+        that closes once a home is added; then Debug, and "Version 1.1.2 (build
+        104)" from BuildConfig at the bottom: versionText), Permissions
         (notifications, full-screen calls, microphone, unrestricted battery,
         each on or off and re-checked on resume; Allow shows Android's
         prompt, or opens the right settings page once Android won't ask

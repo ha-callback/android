@@ -40,8 +40,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hacallback.BuildConfig
 import com.example.hacallback.R
 import com.example.hacallback.auth.ServerAddress
 import com.example.hacallback.call.CallManager
@@ -173,6 +175,13 @@ fun SettingsTab(model: AppViewModel, push: (Route) -> Unit, modifier: Modifier =
                     }
                 }
             }
+            Text(
+                versionText(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
             Spacer(Modifier.size(16.dp))
         }
     }
@@ -384,6 +393,9 @@ private fun TestCallButton(ringAt: Long?, enabled: Boolean, onClick: () -> Unit)
         Text(if (left > 0) "Ringing in $left s" else "Ring me in $TEST_CALL_DELAY_SECONDS seconds")
     }
 }
+
+/** This build's version, as the bottom of the Settings tab shows it. */
+internal fun versionText(name: String, code: Int): String = "Version $name (build $code)"
 
 /** A grouped section: an optional header, a card, and an optional footer. */
 @Composable
