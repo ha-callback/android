@@ -1,4 +1,16 @@
-# Callback for Android
+<p align="center">
+  <img src="docs/readme-icon.svg" alt="Callback app icon" width="240">
+</p>
+
+<h1 align="center">Callback for Android</h1>
+
+<p align="center">
+  <a href="https://github.com/ha-callback/android/actions/workflows/build.yml"><img src="https://github.com/ha-callback/android/actions/workflows/build.yml/badge.svg?branch=main" alt="Build and test"></a>
+  <a href="https://github.com/ha-callback/android/actions/workflows/release.yml"><img src="https://github.com/ha-callback/android/actions/workflows/release.yml/badge.svg" alt="Release to Google Play"></a>
+  <a href="https://github.com/ha-callback/android/releases/latest"><img src="https://img.shields.io/github/v/release/ha-callback/android?label=version" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Android-9%2B-3ddc84?logo=android&logoColor=white" alt="Android 9+">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ha-callback/android" alt="MIT licence"></a>
+</p>
 
 The Android app for [Callback](https://github.com/ha-callback/integration):
 Home Assistant calls you, speaks, and listens to your answer.
