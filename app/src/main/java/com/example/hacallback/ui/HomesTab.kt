@@ -29,6 +29,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -156,6 +158,10 @@ fun HomeDetailScreen(model: AppViewModel, homeId: String, back: () -> Unit, modi
     var entityId by remember(home?.entityId) { mutableStateOf(home?.entityId.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmingRemove by remember { mutableStateOf(false) }
+    // When the test call Home Assistant was asked for should ring (ms since the epoch).
+    var testCallAt by remember { mutableStateOf<Long?>(null) }
+    var testCallError by remember { mutableStateOf<String?>(null) }
+    var asking by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier,
@@ -247,10 +253,31 @@ fun HomeDetailScreen(model: AppViewModel, homeId: String, back: () -> Unit, modi
                 }
             }
 
-            Section(
-                null,
-                footer = "Use the \"Test call\" button on this phone's device page in Home Assistant to try it.",
-            ) {
+            if (status.registered) {
+                Section(
+                    "Test call",
+                    footer = "Home Assistant rings this phone in $TEST_CALL_DELAY_SECONDS seconds, so you can lock " +
+                        "it first and check it rings like a real call. There's also a \"Test call\" button on " +
+                        "this phone's device page in Home Assistant.",
+                ) {
+                    TestCallButton(testCallAt, enabled = !asking) {
+                        asking = true
+                        model.scheduleTestCall(
+                            homeId,
+                            onScheduled = {
+                                asking = false
+                                testCallAt = System.currentTimeMillis() + TEST_CALL_DELAY_SECONDS * 1000L
+                            },
+                            onError = {
+                                asking = false
+                                testCallError = it
+                            },
+                        )
+                    }
+                }
+            }
+
+            Section(null) {
                 TextButton(onClick = { confirmingRemove = true }) {
                     Text("Sign out of ${home.title}", color = MaterialTheme.colorScheme.error)
                 }
@@ -265,6 +292,14 @@ fun HomeDetailScreen(model: AppViewModel, homeId: String, back: () -> Unit, modi
             title = { Text("Couldn't save") },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+        )
+    }
+    testCallError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { testCallError = null },
+            title = { Text("Couldn't ask for a test call") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { testCallError = null }) { Text("OK") } },
         )
     }
     if (confirmingRemove) {
@@ -283,6 +318,28 @@ fun HomeDetailScreen(model: AppViewModel, homeId: String, back: () -> Unit, modi
             },
             dismissButton = { TextButton(onClick = { confirmingRemove = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** Whole seconds until a test call rings (rounded up), or 0 once it's due or none is waiting. */
+internal fun testCallSecondsLeft(ringAt: Long?, now: Long): Int =
+    ringAt?.let { ((it - now + 999) / 1000).toInt().coerceAtLeast(0) } ?: 0
+
+/** "Ring me in 30 seconds", then a countdown until it rings. */
+@Composable
+private fun TestCallButton(ringAt: Long?, enabled: Boolean, onClick: () -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(ringAt) {
+        while (ringAt != null && now < ringAt) {
+            delay(250)
+            now = System.currentTimeMillis()
+        }
+    }
+    val left = testCallSecondsLeft(ringAt, now)
+    OutlinedButton(onClick = onClick, enabled = enabled) {
+        Icon(painterResource(R.drawable.mdi_phone_incoming), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(if (left > 0) "Ringing in $left s" else "Ring me in $TEST_CALL_DELAY_SECONDS seconds")
     }
 }
 

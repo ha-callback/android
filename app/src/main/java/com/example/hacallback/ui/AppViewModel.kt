@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Signing in to homes (Home Assistant's login page), and each home's registration. */
+/** How long Home Assistant waits before ringing with a test call, so there's time to lock the phone. */
+const val TEST_CALL_DELAY_SECONDS = 30
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The homes this phone is signed in to, in the order they were added. */
     val homes: StateFlow<List<Home>> = HomeStore.homes
@@ -180,6 +183,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 onError(e.message ?: e.toString())
             } catch (e: Exception) {
                 onError(e.message ?: e.toString())
+            }
+        }
+    }
+
+    /**
+     * Ask a home to ring this phone in [TEST_CALL_DELAY_SECONDS]; [onScheduled]
+     * runs once it has, [onError] gets a message if it can't.
+     */
+    fun scheduleTestCall(homeId: String, onScheduled: () -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                HaClient.scheduleTestCall(homeId, TEST_CALL_DELAY_SECONDS)
+                DebugLog.log("app", "test call scheduled in $TEST_CALL_DELAY_SECONDS s")
+                onScheduled()
+            } catch (e: Exception) {
+                onError((e.message ?: e.toString()).replaceFirstChar { it.uppercase() })
             }
         }
     }

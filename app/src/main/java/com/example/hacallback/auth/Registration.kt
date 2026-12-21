@@ -26,6 +26,9 @@ data class RegistrationStatus(
     /** What Homes shows as the push relay; null until registered. */
     val relay: String? = null,
 ) {
+    /** The last registration reached Home Assistant. */
+    val registered: Boolean get() = relay != null
+
     companion object {
         val NOT_REGISTERED = RegistrationStatus("Not registered", failed = false)
         const val NO_RELAY = "None: Home Assistant sends calls itself"

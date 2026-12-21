@@ -188,8 +188,11 @@ ui/     RootScreen (login, permissions), LoginModel (address prompt, http
         ID saved on keyboard Done via PATCH /api/callback/devices/{id};
         server, connection, signed in as, status + Retry, push relay
         (RegistrationStatus.relay: the relay host, or "None: Home Assistant
-        sends calls itself"; hidden until registered); sign out of that
-        home),
+        sends calls itself"; hidden until registered); Test call, once
+        registered: "Ring me in 30 seconds" asks Home Assistant (POST
+        devices/{id}/test_call, integration 1.1+) to ring after
+        TEST_CALL_DELAY_SECONDS, then counts down on the button
+        (testCallSecondsLeft); sign out of that home),
         DebugScreen, CallFormat, CallScreen (same layout as iOS InCallView:
         dark, timer, listening/speaking, your lines on the right, read-out
         bar; CallActivity draws behind the system bars),

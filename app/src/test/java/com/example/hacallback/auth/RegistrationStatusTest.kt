@@ -79,4 +79,14 @@ class RegistrationStatusTest {
         assertEquals("Registration failed: network down", status.text)
         assertTrue(status.failed)
     }
+
+    @Test
+    fun registeredOnceHomeAssistantAnswered() {
+        assertTrue(RegistrationStatus.of(registered()).registered)
+    }
+
+    @Test
+    fun notRegisteredBeforeHand() {
+        assertFalse(RegistrationStatus.NOT_REGISTERED.registered)
+    }
 }

@@ -183,6 +183,36 @@ object HaClient {
             ?: throw HttpException(0, "Unexpected response")
     }
 
+    /**
+     * Ask Home Assistant to ring this phone with a test call after [delay]
+     * seconds (integration 1.1+). A new request replaces a waiting one.
+     */
+    suspend fun scheduleTestCall(homeId: String, delay: Int) {
+        val s = HomeStore.valid(homeId)
+        try {
+            Http.send(
+                "${s.baseUrl}/api/callback/devices/$deviceId/test_call",
+                json = JSONObject().put("delay", delay),
+                bearer = s.accessToken,
+            )
+        } catch (e: HttpException) {
+            throw testCallError(e)
+        }
+    }
+
+    /** What to tell the user when Home Assistant refuses a test call. */
+    internal fun testCallError(e: HttpException): HttpException = when {
+        e.status == 404 && e.message == "Unknown device" -> HttpException(
+            404,
+            "this phone isn't registered with Home Assistant. Reopen the app to register it, then try again",
+        )
+        e.status == 404 || e.status == 405 -> HttpException(
+            e.status,
+            "update the Callback integration in Home Assistant (1.1.0 or newer), then try again",
+        )
+        else -> e
+    }
+
     suspend fun decline(homeId: String, callId: String, reason: String) {
         val s = runCatching { HomeStore.valid(homeId) }.getOrNull() ?: return
         runCatching {
