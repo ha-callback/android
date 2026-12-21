@@ -84,6 +84,15 @@ id is `com.sushant.ha_callback` (committed in `app/build.gradle.kts`).
 
 CI (`.github/workflows/build.yml`) runs that on JDK 21.
 
+Coverage: the JetBrains Kover plugin (`kover` in `gradle/libs.versions.toml`,
+configured in `app/build.gradle.kts`, which leaves out generated BuildConfig,
+R and Compose `ComposableSingletons*` classes). `./gradlew testDebugUnitTest
+koverXmlReportDebug` writes `app/build/reports/kover/reportDebug.xml`
+(JaCoCo format). CI runs it too, puts the line coverage in the job summary
+and, on pushes to `main`, force-pushes `coverage.json` (a shields.io endpoint
+file) to the `badges` branch, which the README badge reads. No outside
+service. Line coverage was 22% when this was set up (2026-12-21).
+
 Releases: `.github/workflows/release.yml` builds `bundleRelease` and uploads
 it to Google Play with `r0adkll/upload-google-play` (pinned to the v1.1.5
 commit), on a `v*` tag (Internal testing; the tag must match `versionName`)

@@ -7,6 +7,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The coverage badge, on the badges branch.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
@@ -20,4 +23,29 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: scripts/ci_firebase_config.sh
-      - run: ./gradlew assembleDebug lintDebug testDebugUnitTest
+      - run: ./gradlew assembleDebug lintDebug testDebugUnitTest koverXmlReportDebug
+      # Line coverage from Kover's JaCoCo-format XML: the report-level counter.
+      - name: Coverage
+        id: coverage
+        run: |
+          percent=$(python3 -c 'import xml.etree.ElementTree as ET; c = ET.parse("app/build/reports/kover/reportDebug.xml").getroot().find("counter[@type=\"LINE\"]"); m, k = int(c.get("missed")), int(c.get("covered")); print(round(100 * k / (m + k)))')
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
+          echo "Line coverage: **$percent%**" >> "$GITHUB_STEP_SUMMARY"
+      # Writes the percentage to coverage.json on the badges branch, which the
+      # README's shields.io badge reads. Main only; no outside service.
+      - name: Publish the coverage badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          PERCENT: ${{ steps.coverage.outputs.percent }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$PERCENT" -ge 90 ]; then color=brightgreen
+          elif [ "$PERCENT" -ge 75 ]; then color=green
+          elif [ "$PERCENT" -ge 60 ]; then color=yellow
+          else color=red; fi
+          dir="$RUNNER_TEMP/badges"
+          mkdir -p "$dir" && cd "$dir" && git init -q -b badges
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$PERCENT" "$color" > coverage.json
+          git add coverage.json
+          git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" commit -q -m "Coverage ${PERCENT}%"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:badges

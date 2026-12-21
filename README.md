@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/ha-callback/android/actions/workflows/build.yml"><img src="https://github.com/ha-callback/android/actions/workflows/build.yml/badge.svg?branch=main" alt="Build and test"></a>
+  <a href="https://github.com/ha-callback/android/actions/workflows/build.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fha-callback%2Fandroid%2Fbadges%2Fcoverage.json" alt="Coverage"></a>
   <a href="https://github.com/ha-callback/android/actions/workflows/release.yml"><img src="https://github.com/ha-callback/android/actions/workflows/release.yml/badge.svg" alt="Release to Google Play"></a>
   <a href="https://github.com/ha-callback/android/releases/latest"><img src="https://img.shields.io/github/v/release/ha-callback/android?label=version" alt="Latest version"></a>
   <img src="https://img.shields.io/badge/Android-9%2B-3ddc84?logo=android&logoColor=white" alt="Android 9+">
