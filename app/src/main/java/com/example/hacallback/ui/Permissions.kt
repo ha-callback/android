@@ -13,11 +13,13 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,8 +47,8 @@ enum class CallPermission(val label: String, val purpose: String, val icon: Int,
     MICROPHONE("Microphone", "Lets Home Assistant hear your answers.", R.drawable.mdi_microphone, true),
     BATTERY(
         "Unrestricted battery",
-        "Stops Android pausing Callback, so calls ring straight away. In App info, tap Battery and choose " +
-            "Unrestricted.",
+        "Calls ring without this. On Samsung and some other phones it helps them ring straight away: in " +
+            "App info, tap Battery and choose Unrestricted.",
         R.drawable.mdi_battery,
         // Recommended, not required: calls still ring, maybe a little late.
         false,
@@ -170,7 +172,10 @@ private fun PermissionRow(permission: CallPermission, on: Boolean, allow: () -> 
     ) {
         Icon(painterResource(permission.icon), contentDescription = null)
         Column(Modifier.weight(1f)) {
-            Text(permission.label)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(permission.label)
+                if (!permission.neededForCalls) OptionalTag()
+            }
             Text(
                 permission.purpose,
                 style = MaterialTheme.typography.bodySmall,
@@ -185,9 +190,22 @@ private fun PermissionRow(permission: CallPermission, on: Boolean, allow: () -> 
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
         } else {
-            TextButton(onClick = allow) { Text("Allow") }
+            TextButton(onClick = allow) { Text(if (permission.neededForCalls) "Allow" else "Open") }
         }
     }
+}
+
+/** Marks a permission calls work without. */
+@Composable
+private fun OptionalTag() {
+    Text(
+        "Optional",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }
 
 /** Settings tab: every permission, on or off, so they're easy to check and change. */
@@ -195,7 +213,8 @@ private fun PermissionRow(permission: CallPermission, on: Boolean, allow: () -> 
 fun PermissionsSection() {
     Section(
         "Permissions",
-        footer = "Tap Allow to turn one on. If Android no longer asks, Allow opens the right settings page.",
+        footer = "Tap Allow to turn one on. If Android no longer asks, Allow opens the right settings page. " +
+            "Battery is optional: calls ring without it.",
     ) {
         PermissionRows()
     }

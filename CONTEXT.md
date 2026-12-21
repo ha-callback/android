@@ -186,8 +186,9 @@ ui/     RootScreen (login), LoginModel (address prompt, http
         with "Add home" under it, which opens LoginScreen in a bottom sheet
         that closes once a home is added; then Debug, and "Version 1.1.2 (build
         104)" from BuildConfig at the bottom: versionText), Permissions
-        (notifications, full-screen calls, microphone, unrestricted battery,
-        each on or off and re-checked on resume; Allow shows Android's
+        (notifications, full-screen calls, microphone, and unrestricted
+        battery tagged "Optional" with an Open button, since calls ring
+        without it (it only stops Samsung-style freezing); each on or off and re-checked on resume; Allow shows Android's
         prompt, or opens the right settings page once Android won't ask
         again; the Settings tab shows a "!" badge while notifications,
         full-screen calls or the microphone are off, as it does for a relay
