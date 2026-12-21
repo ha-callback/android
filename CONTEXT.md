@@ -186,7 +186,8 @@ call/   CallManager (Telecom; incoming, and "Call home" outgoing; the call log
         audio), MicrophoneGaps (spots audio Android dropped), Tone,
         Notifications, CallActionReceiver
 push/   PushService (FCM data message, rings via Telecom)
-ui/     RootScreen (login), LoginModel (address prompt, http
+ui/     RootScreen (login; the welcome shows the integration's blue
+        house, drawable/brand_icon from ios/design/ha-brand-icon.svg), LoginModel (address prompt, http
         warning), SignedInScreen (Call, Calls and Settings tabs and pushed
         screens), CallTab (a menu to pick the home to call, remembered in
         prefs as selected_home_id, then "Call home"), CallsTab

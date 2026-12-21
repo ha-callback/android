@@ -1,6 +1,7 @@
 package com.example.hacallback.ui
 
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -102,11 +102,10 @@ internal fun LoginScreen(model: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
-            Icon(
-                painterResource(R.drawable.mdi_phone_in_talk),
+            Image(
+                painterResource(R.drawable.brand_icon),
                 contentDescription = null,
-                tint = Color(0xFFFB8C00),
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(72.dp),
             )
             Spacer(Modifier.height(16.dp))
             Text("Callback", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
