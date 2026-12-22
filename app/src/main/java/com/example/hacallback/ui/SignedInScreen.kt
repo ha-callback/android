@@ -2,6 +2,8 @@ package com.example.hacallback.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -68,7 +70,11 @@ fun SignedInScreen(model: AppViewModel) {
             }
         },
     ) { padding ->
-        val modifier = Modifier.padding(bottom = padding.calculateBottomPadding())
+        // The tab bar already sits above the system navigation bar: mark that
+        // space as used, or each tab's own Scaffold adds it again (a gap above
+        // the tab bar the height of the system buttons).
+        val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+        val modifier = Modifier.padding(bottom).consumeWindowInsets(bottom)
         when (val route = stack.lastOrNull()) {
             is Route.Call -> CallDetailScreen(route.id, back, modifier)
             is Route.Home -> HomeDetailScreen(model, route.id, back, modifier)
